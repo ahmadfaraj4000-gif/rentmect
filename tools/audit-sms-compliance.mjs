@@ -16,7 +16,7 @@ const admin = read('rentmect-admin-portal/src/main.jsx');
 const checks = [
   ['Recurring SMS checkbox is present', client.includes('function SmsTransactionalPreference')],
   ['SMS checkbox is unchecked by default', client.includes('sms_transactional_opt_in: false')],
-  ['All phone edits clear stale consent', (client.match(/phone: .*sms_transactional_opt_in: false/g) || []).length >= 3],
+  ['All phone edits clear stale consent', /phone: nextPhone,\s*sms_transactional_opt_in: false/.test(client) && (client.match(/updateProfilePhone\((?:e|event)\.target\.value\)/g) || []).length >= 2],
   ['Verification text disclosure is present', client.includes('function SmsVerificationDisclosure')],
   ['SMS disclosure links to public terms', client.includes('terms.html#sms-terms')],
   ['SMS disclosure links to public privacy policy', client.includes('privacy-policy.html#sms-privacy')],
@@ -31,7 +31,7 @@ const checks = [
   ['Database records immutable consent events', migration.includes('create table if not exists public.sms_consent_events')],
   ['Phone changes clear previous consent', migration.includes('profiles_clear_sms_consent_on_phone_change')],
   ['Automated reminders require active consent', migration.includes('coalesce(profiles.sms_transactional_opt_in, false)')],
-  ['SMS worker rechecks consent before sending', reminderWorker.includes('Customer transactional SMS consent is not active.')],
+  ['SMS worker rechecks consent before sending', reminderWorker.includes('.from("due_return_sms_candidates")') && reminderWorker.includes('current.customer_phone !== reminder.customer_phone')],
   ['Customer messages contain STOP/HELP instructions', reminderWorker.includes('Reply STOP to unsubscribe or HELP for help.')],
   ['SMS send path always identifies Rent Me CT', reminderWorker.includes('if (!/\\bRent Me CT\\b/i.test(body))')],
   ['SMS send path enforces the campaign message limit', reminderWorker.includes('body.length > 1024')],

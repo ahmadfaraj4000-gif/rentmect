@@ -100,12 +100,12 @@ function returnReminderBody(reminder: ReminderRow) {
   const returnPolicy =
     "Please return the vehicle by the agreed time or contact Rent Me CT to request an extension. Extensions and additional charges require explicit approval.";
   if (reminder.reminder_type === "return_overdue_3h_sms") {
-    return `${greeting}Rent Me CT: ${vehicle} is past its scheduled return (${formatReturnDate(reminder.return_date, reminder.return_time)}). No automatic late charge has been created. Call ${rentmectPhone} immediately; additional recovery charges may apply. Reply STOP to unsubscribe or HELP for help.`;
+    return `${greeting}Rent Me CT: ${vehicle} is past its scheduled return (${formatReturnDate(reminder.return_date, reminder.return_time)}). Review your rental: ${clientPortalUrl}. Call ${rentmectPhone} immediately; additional recovery charges may apply. Reply STOP to unsubscribe or HELP for help.`;
   }
   const timing = reminder.reminder_type === "return_due_3h_sms"
     ? "Final return reminder:"
-    : "Day-before return reminder:";
-  return `${greeting}Rent Me CT: ${timing} ${vehicle} is due ${formatReturnDate(reminder.return_date, reminder.return_time)}. ${returnPolicy} Call ${rentmectPhone} before the due time if you need help. Reply STOP to unsubscribe or HELP for help.`;
+    : reminder.reminder_type === "manual_return_due_sms" ? "Return reminder:" : "Day-before return reminder:";
+  return `${greeting}Rent Me CT: ${timing} ${vehicle} is due ${formatReturnDate(reminder.return_date, reminder.return_time)}. ${returnPolicy} Manage your rental: ${clientPortalUrl}. Call ${rentmectPhone} before the due time if you need help. Reply STOP to unsubscribe or HELP for help.`;
 }
 
 function paidRentalAdminAlertBody(alert: AdminAlertRow) {
@@ -240,7 +240,7 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
     vehicle_name: extensionVehicleName || vehicle?.name || "your rental vehicle",
     pickup_date: readableDate(rental?.pickup_date), pickup_time: rental?.pickup_time || "your scheduled time",
     return_date: readableDate(rental?.return_date), return_time: rental?.return_time || "your scheduled time",
-    manage_booking_url: charge || extension ? `${clientPortalUrl}?billing=1` : clientPortalUrl, business_phone: rentmectPhone,
+    manage_booking_url: charge || extension || template.template_key === "manual_payment_due" ? `${clientPortalUrl}?billing=1` : clientPortalUrl, business_phone: rentmectPhone,
     charge_name: charge?.name || "additional rental charge",
     charge_description: charge?.description || "Please contact Rent Me CT with any questions.",
     charge_total: charge?.total_amount == null ? "$0.00" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(charge.total_amount)),
@@ -487,13 +487,17 @@ Deno.serve(async (request) => {
 
     const results = await Promise.all((reminders as ReminderRow[] || []).map(async (reminder) => {
       try {
-        const { data: currentConsent, error: consentError } = await adminClient
-          .from("profiles")
-          .select("sms_transactional_opt_in")
-          .eq("id", reminder.user_id)
-          .single();
-        if (consentError || !currentConsent?.sms_transactional_opt_in) {
-          throw new Error("Customer transactional SMS consent is not active.");
+        const { data: current, error: eligibilityError } = await adminClient
+          .from("due_return_sms_candidates")
+          .select("customer_phone,return_date,return_time")
+          .eq("rental_id", reminder.rental_id)
+          .eq("user_id", reminder.user_id)
+          .eq("reminder_type", reminder.reminder_type)
+          .maybeSingle();
+        if (eligibilityError) throw eligibilityError;
+        if (!current || current.customer_phone !== reminder.customer_phone ||
+            current.return_date !== reminder.return_date || current.return_time !== reminder.return_time) {
+          throw new Error("Return schedule, verified phone, or SMS consent changed before delivery.");
         }
         const sid = await sendTwilioSms(reminder.customer_phone, returnReminderBody(reminder));
         await adminClient
