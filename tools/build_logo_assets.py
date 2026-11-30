@@ -96,28 +96,28 @@ def white_badge(image, size, radius=18):
     return badge
 
 
-def pin_favicon(image):
-    rgba = image.convert("RGBA")
-    pixels = rgba.load()
-    width, height = rgba.size
-    candidates = []
-    for y in range(height):
-        for x in range(width):
-            r, g, b, a = pixels[x, y]
-            if a > 40 and r > 145 and g < 95 and b < 95:
-                candidates.append((x, y))
+def pin_favicon(sidebar):
+    # Isolate the red pin in the 512 x 180 sidebar artwork, including its white details.
+    mask = Image.new("L", sidebar.size)
+    mask.putdata([255 if a and r > 100 and r > 2 * max(g, b) else 0
+                  for r, g, b, a in sidebar.getdata()])
+    seed = (300, 32)
+    if mask.getpixel(seed) != 255:
+        raise ValueError("The location pin moved in the sidebar artwork")
+    ImageDraw.floodfill(mask, seed, 128)
+    mask = mask.point(lambda value: 255 if value == 128 else 0)
+    ImageDraw.floodfill(mask, (0, 0), 128)
+    mask = mask.point(lambda value: 0 if value == 128 else 255)
+    pin = sidebar.copy()
+    pin.putalpha(mask)
+    return contain(pin.crop(mask.getbbox()), (192, 192), padding=6)
 
-    if not candidates:
-        return contain(rgba, (128, 128), padding=8)
 
-    center_x = width / 2
-    near_center = [(x, y) for x, y in candidates if abs(x - center_x) < width * 0.18]
-    points = near_center or candidates
-    left = max(min(x for x, _ in points) - 16, 0)
-    top = max(min(y for _, y in points) - 16, 0)
-    right = min(max(x for x, _ in points) + 16, width)
-    bottom = min(max(y for _, y in points) + 16, height)
-    return contain(rgba.crop((left, top, right, bottom)), (128, 128), padding=10)
+def save_favicon(sidebar):
+    icon = pin_favicon(sidebar)
+    save_everywhere("favicon.png", icon)
+    for directory in (ROOT, ROOT / "rentmect-admin-portal/public", ROOT / "rentmect-client-portal/public"):
+        icon.save(directory / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
 
 
 def save_everywhere(name, image):
@@ -133,12 +133,11 @@ def main():
 
     sidebar = contain(polished, (512, 180), padding=6)
     mobile = white_badge(polished, (360, 112), radius=14)
-    favicon = pin_favicon(polished)
 
     save_everywhere("logo.png", sidebar)
     save_everywhere("logo-sidebar.png", sidebar)
     save_everywhere("logo-mobile.png", mobile)
-    save_everywhere("favicon.png", favicon)
+    save_favicon(sidebar)
 
 
 if __name__ == "__main__":
