@@ -8,8 +8,8 @@ const worker = await readFile(
   new URL('../supabase/functions/send-emails/index.ts', import.meta.url),
   'utf8',
 );
-const smsBootstrap = await readFile(
-  new URL('../supabase/rental_due_sms_reminders.sql', import.meta.url),
+const restoration = await readFile(
+  new URL('../supabase/migrations/20261130120000_restore_transactional_return_reminders.sql', import.meta.url),
   'utf8',
 );
 const processRoute = worker.slice(worker.indexOf('if (pathname.endsWith("/process"))'));
@@ -24,8 +24,8 @@ const checks = [
   ['Stale retryable reminders are cancelled', migration.includes("outbox.status in ('pending', 'failed')") && migration.includes("status = 'cancelled'")],
   ['Email removal or change cancels stale reminders', migration.includes("outbox.recipient_email is distinct from lower(trim(profile.email))")],
   ['Email worker queues return reminders before processing', processRoute.indexOf('queueReturnReminderEmails()') < processRoute.indexOf('processOutbox()')],
-  ['Automated customer return SMS claim is disabled', migration.includes('This function intentionally returns no rows') && migration.includes('where false;')],
-  ['Database bootstrap also keeps return SMS disabled', smsBootstrap.includes('rebuilding the database cannot silently re-enable it') && smsBootstrap.includes('where false;')],
+  ['Return texts use current opt-in and verified phone', restoration.includes('p.phone_verified and p.sms_transactional_opt_in')],
+  ['Both overdue schedules respect the two-hour grace period', restoration.includes("due.due_at + interval '2 hours'") && restoration.includes("rentals_due.due_at + interval ''2 hours''")],
 ];
 
 for (const [label, passed] of checks) {

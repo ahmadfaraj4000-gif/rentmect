@@ -483,7 +483,7 @@ async function handleCustomerEmail(req: Request) {
     pickup_time: rental?.pickup_time || "your scheduled time",
     return_date: dateLabel(rental?.return_date),
     return_time: rental?.return_time || "your scheduled time",
-    manage_booking_url: charge || extension ? `${clientPortalUrl}?billing=1` : clientPortalUrl,
+    manage_booking_url: charge || extension || template.template_key === "manual_payment_due" ? `${clientPortalUrl}?billing=1` : clientPortalUrl,
     agreement_signing_url: agreementSigningUrl,
     business_phone: businessPhone,
     business_address: "12 Holmes Circle, Farmington, CT",
@@ -523,7 +523,7 @@ async function handleCustomerEmail(req: Request) {
       to: recipient,
       toName: profile.full_name,
       subject,
-      html: emailShell(statementHtml + (collection ? `<p>${escapeHtml(collection.text)}</p><p><a href="${escapeHtml(collection.url)}">Pay ${escapeHtml(collection.amount)} securely with Stripe</a></p>` : render(sanitizeTemplateHtml(template.html_body), variables)), render(template.preheader, variables)),
+      html: emailShell(statementHtml + (collection ? `<p>${escapeHtml(collection.text)}</p><p><a href="${escapeHtml(collection.url)}">Pay ${escapeHtml(collection.amount)} securely with Stripe</a></p><p><a href="https://login.rentmect.com/?billing=1">Open your client billing portal</a></p>` : render(sanitizeTemplateHtml(template.html_body), variables)), render(template.preheader, variables)),
       text: renderedBody,
       customArgs: { email_type: "admin_customer_manual", customer_id: customerId, rental_id: rentalId, charge_id: chargeId, extension_request_id: extensionRequestId },
     });
