@@ -32,9 +32,18 @@ revoke all on function public.admin_confirm_contact_phone(uuid,text,boolean) fro
 grant execute on function public.admin_confirm_contact_phone(uuid,text,boolean) to authenticated;
 
 create function public.admin_book_with_contact(p_customer_id uuid,p_vehicle_id uuid,p_pickup_date date,p_return_date date,p_pickup_time text,p_return_time text,p_phone text,p_opt_in boolean)
-returns public.rentals language plpgsql security invoker set search_path=public as $$
-declare r rentals;
+returns public.rentals language plpgsql security definer set search_path=public as $$
+declare r rentals; normalized text:=rentmect_normalize_phone(p_phone);
 begin
+ if not coalesce(is_admin() and rentmect_has_permission('booking.create'),false) then
+  raise exception 'Booking permission required' using errcode='42501';
+ end if;
+ if nullif(trim(p_phone),'') is not null and normalized is null then raise exception 'Enter a valid US mobile number.'; end if;
+ if normalized is not null then
+  update profiles set phone=normalized,phone_verified=false,phone_verified_at=null,
+   phone_verification_method=null,phone_verification_updated_at=null
+  where id=p_customer_id and rentmect_normalize_phone(phone) is distinct from normalized;
+ end if;
  r:=admin_create_manual_rental(p_customer_id,p_vehicle_id,p_pickup_date,p_return_date,p_pickup_time,p_return_time);
  if nullif(trim(p_phone),'') is not null then perform admin_confirm_contact_phone(p_customer_id,p_phone,p_opt_in);
  elsif p_opt_in then raise exception 'A mobile number is required to record consent.'; end if;

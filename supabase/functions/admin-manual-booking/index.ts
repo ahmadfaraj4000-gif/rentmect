@@ -125,7 +125,7 @@ async function createOnboardingLink(rentalId: string, expectedCustomerId?: strin
   const { data: handoff } = await adminClient!.rpc("get_manual_booking_handoff", { p_token: token });
   const customerPath = handoff?.customer_path === "returning" ? "returning" : "new";
   const actionLink = `${clientPortalUrl}/?preview=1&adminBooking=${encodeURIComponent(token)}`;
-  return { rental, profile, email, actionLink, customerPath };
+  return { rental, profile, email, actionLink, customerPath } as const;
 }
 
 function normalizeUSPhone(value: unknown) {
@@ -453,29 +453,8 @@ Deno.serve(async (req) => {
         if (authNameError) throw authNameError;
       }
     }
-    if (payload.customerMode !== "new" && payload.customerPhone) {
-      const normalizedPhone = normalizeUSPhone(payload.customerPhone);
-      if (!normalizedPhone) return json({ error: "Enter a valid 10-digit US mobile number for secure texts." }, 400);
-      const { data: existingProfile, error: existingProfileError } = await adminClient
-        .from("profiles")
-        .select("phone")
-        .eq("id", customerId)
-        .single();
-      if (existingProfileError) throw existingProfileError;
-      const phoneChanged = normalizeUSPhone(existingProfile?.phone) !== normalizedPhone;
-      const { error: phoneError } = await adminClient
-        .from("profiles")
-        .update({
-          phone: normalizedPhone,
-          ...(phoneChanged ? {
-            phone_verified: false,
-            phone_verified_at: null,
-            phone_verification_method: null,
-            phone_verification_updated_at: null,
-          } : {}),
-        })
-        .eq("id", customerId);
-      if (phoneError) throw phoneError;
+    if (payload.customerPhone && !normalizeUSPhone(payload.customerPhone)) {
+      return json({ error: "Enter a valid 10-digit US mobile number." }, 400);
     }
     if (payload.customerMode !== "new" && payload.customerDateOfBirth) {
       if (!validDate(payload.customerDateOfBirth)) return json({ error: "Enter a valid customer date of birth." }, 400);
