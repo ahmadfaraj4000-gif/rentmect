@@ -431,3 +431,35 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 }
 .site-v2 .sitemap-groups li > :is(a, button):is(:hover, :focus-visible, :active) { color: #187044; }
 .site-v2 .sitemap-groups li > :is(a, button):focus-visible { outline: 2px solid #187044; outline-offset: 2px; }
+
+
+.site-header .rental-social, #mobile-navigation .rental-social { display: flex; align-items: center; justify-content: center; gap: 2px; flex: none; }
+.site-header .rental-social a, #mobile-navigation .rental-social a { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; }
+.site-header .rental-social img, #mobile-navigation .rental-social img { display: block; width: 19px; height: 19px; max-width: none; object-fit: contain; }
+#mobile-navigation .rental-social { gap: 8px; }
+#mobile-navigation .rental-social a { width: 48px; min-height: 48px; }
+#mobile-navigation .rental-social img { width: 32px; height: 32px; }
+
+#mobile-navigation .menu-links nav a { text-decoration: none; text-underline-offset: .2em; text-decoration-thickness: 1px; text-decoration-skip-ink: auto; }
+#mobile-navigation .menu-links nav a:not(.menu-primary):hover { text-decoration: none; }
+@media (hover: hover) {
+  #mobile-navigation .menu-links nav a:not(.menu-primary):hover { text-decoration: underline; text-underline-offset: .2em; }
+}
+#mobile-navigation .menu-links nav .menu-primary:is(a,button) {
+  display: inline-grid; place-items: center; justify-self: center; align-self: center;
+  width: fit-content; max-width: 100%; min-height: 44px; box-sizing: border-box;
+  padding: 6px 20px; margin-top: 8px; border: 0; border-radius: 999px;
+  background: var(--v2-olive); color: white !important; text-align: center; white-space: normal;
+  overflow-wrap: anywhere; text-decoration: none !important; box-shadow: none;
+}
+#mobile-navigation .menu-links nav .menu-primary:is(:hover,:active) { background: color-mix(in srgb, var(--v2-olive) 87%, black); }
+
+#mobile-navigation .menu-close { position:absolute; transform:translate(-50%,-50%); font-size:0; }
+#mobile-navigation .menu-close::before,#mobile-navigation .menu-close::after { content:""; position:absolute; width:25px; height:2px; background:var(--v2-ink); transform:rotate(45deg); }
+#mobile-navigation .menu-close::after { transform:rotate(-45deg); }
+.site-v2 .site-header:has(nav) { grid-template-columns:minmax(0,1fr) auto; }
+.site-header .rental-social { grid-column:2; }
+@media (max-width:760px), (orientation:landscape) and (max-height:540px) and (pointer:coarse) {
+  .site-header .rental-social { margin-left:auto; }
+  .site-header .mobile-menu-btn { order:2; }
+}
