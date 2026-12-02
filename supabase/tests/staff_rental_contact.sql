@@ -1,0 +1,32 @@
+begin;
+do $$
+declare actor uuid:=gen_random_uuid(); customer uuid:=gen_random_uuid(); state jsonb; blocked boolean:=false;
+begin
+ perform set_config('session_replication_role','replica',true);
+ insert into auth.users(id) values(actor),(customer);
+ insert into profiles(id,role,staff_role,phone) values(actor,'admin','owner',null),(customer,'customer','customer','+12025550128');
+ perform set_config('session_replication_role','origin',true);
+ perform set_config('request.jwt.claim.sub',customer::text,true);
+ begin perform admin_confirm_contact_phone(customer,'2025550128',true);
+ exception when insufficient_privilege then blocked:=true; end;
+ if not blocked then raise exception 'Customer self-confirmed phone'; end if;
+ perform set_config('request.jwt.claim.sub',actor::text,true);
+ state:=admin_confirm_contact_phone(customer,'(202) 555-0128',false);
+ if not (state->>'phone_verified')::boolean or (state->>'sms_transactional_opt_in')::boolean then raise exception 'Verification implied consent'; end if;
+ perform admin_confirm_contact_phone(customer,'2025550128',true);
+ perform admin_confirm_contact_phone(customer,'2025550128',true);
+ if (select count(*) from sms_consent_events where user_id=customer and recorded_by=actor and status='opted_in')<>1 then raise exception 'Missing or duplicate consent event'; end if;
+ perform record_twilio_contact_opt_out(customer,'+12025550128');
+ blocked:=false;
+ begin perform admin_confirm_contact_phone(customer,'2025550128',true);
+ exception when raise_exception then blocked:=sqlerrm like 'Customer opted out%'; end;
+ if not blocked then raise exception 'Staff overrode STOP'; end if;
+ update profiles set phone='+12025550129',phone_verified=false where id=customer;
+ blocked:=false;
+ begin perform admin_confirm_contact_phone(customer,'2025550128',true);
+ exception when raise_exception then blocked:=sqlerrm like 'Phone changed%'; end;
+ if not blocked then raise exception 'Stale consent accepted'; end if;
+ state:=admin_confirm_contact_phone(customer,'2025550129',false);
+ if (state->>'sms_transactional_opt_in')::boolean then raise exception 'Consent followed changed number'; end if;
+end $$;
+rollback;
