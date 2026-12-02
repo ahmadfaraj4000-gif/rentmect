@@ -65,7 +65,6 @@ document.addEventListener("DOMContentLoaded", function () {
   normalizeRentalTimeInputs({ notify: true });
   setupBookingPageRouting();
   observeBookingPageLinks();
-  setupMobileNavigation();
   setupSitePromotion();
   setupVehicleGalleries();
   setupReviewCarousel();
@@ -656,60 +655,6 @@ async function copyWeekendPromoCode(button) {
   }, 1800);
 }
 
-function updateMobileNavigationHeight() {
-  const header = document.querySelector(".site-header");
-  if (!header || !header.querySelector("nav.open")) return;
-  header.style.setProperty("--mobile-nav-top", `${Math.max(0, header.getBoundingClientRect().bottom)}px`);
-}
-
-function setMobileNavigationOpen(isOpen) {
-  const nav = document.getElementById("mainNav");
-  const button = document.querySelector(".mobile-menu-btn");
-  if (!nav || !button) return;
-  nav.classList.toggle("open", isOpen);
-  button.setAttribute("aria-expanded", String(isOpen));
-  button.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
-  if (isOpen) updateMobileNavigationHeight();
-}
-
-function toggleMenu() {
-  const nav = document.getElementById("mainNav");
-  if (nav) setMobileNavigationOpen(!nav.classList.contains("open"));
-}
-
-function setupMobileNavigation() {
-  const nav = document.getElementById("mainNav");
-  const button = document.querySelector(".mobile-menu-btn");
-  const header = button?.closest(".site-header");
-  if (!nav || !button || !header) return;
-
-  nav.setAttribute("aria-label", "Main navigation");
-  button.setAttribute("aria-controls", "mainNav");
-  setMobileNavigationOpen(false);
-  const currentPage = location.pathname.split("/").pop() || "index.html";
-  nav.querySelectorAll("a:not(.nav-cta)").forEach((link) => {
-    if (new URL(link.href).pathname.split("/").pop() === currentPage) link.setAttribute("aria-current", "page");
-  });
-  nav.addEventListener("click", (event) => {
-    if (event.target.closest("a")) setMobileNavigationOpen(false);
-  });
-  document.addEventListener("click", (event) => {
-    if (!header.contains(event.target)) setMobileNavigationOpen(false);
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && nav.classList.contains("open")) {
-      setMobileNavigationOpen(false);
-      button.focus({ preventScroll: true });
-    }
-  });
-  header.addEventListener("focusout", (event) => {
-    if (!header.contains(event.relatedTarget)) setMobileNavigationOpen(false);
-  });
-  window.matchMedia("(max-width: 760px)").addEventListener("change", () => setMobileNavigationOpen(false));
-  window.addEventListener("resize", updateMobileNavigationHeight, { passive: true });
-  window.addEventListener("scroll", updateMobileNavigationHeight, { passive: true });
-}
-
 function setupContactModal() {
   if (!document.getElementById("contactModal")) {
     const modal = document.createElement("div");
@@ -863,11 +808,11 @@ function populateTimeSelects() {
 
   const currentPickupValue = pickup.value;
   const currentReturnValue = dropoff.value;
-  const times = getRentalTimeOptions();
+
 
   [pickup, dropoff].forEach((select) => {
     select.innerHTML = "";
-    times.forEach((time) => {
+    getRentalTimeOptions(select === dropoff).forEach((time) => {
       const option = document.createElement("option");
       option.value = time;
       option.textContent = time;
@@ -881,14 +826,12 @@ function populateTimeSelects() {
   normalizeRentalTimeInputs();
 }
 
-function getRentalTimeOptions() {
+function getRentalTimeOptions(isReturn = false) {
   const times = [];
-  for (let minutes = 9 * 60; minutes < 24 * 60; minutes += 30) {
-    const hour = Math.floor(minutes / 60);
-    const minute = minutes % 60;
-    const suffix = hour >= 12 && hour < 24 ? "PM" : "AM";
-    const displayHour = hour % 12 || 12;
-    times.push(`${displayHour}:${String(minute).padStart(2, "0")} ${suffix}`);
+  const firstSlot = isReturn ? 0 : 9 * 60;
+  const lastSlot = isReturn ? 23 * 60 + 30 : 21 * 60;
+  for (let minutes = firstSlot; minutes <= lastSlot; minutes += 30) {
+    times.push(minutesToRentalTime(minutes));
   }
   return times;
 }
@@ -1336,11 +1279,11 @@ const RENT_ME_CT_CHATBOT_TOPICS = [
   },
   {
     keywords: ["pickup", "pick up", "return", "address", "location", "where are you", "where located", "hours", "open", "time window"],
-    response: "Rent Me CT pickup and return are in Farmington, CT. The pickup address is provided after checkout and in your booking confirmation email. Pickup and return times are available from 9 AM to midnight unless another arrangement is approved."
+    response: "Rent Me CT pickup and return are in Farmington, CT. The pickup address is provided after checkout and in your booking confirmation email. Pickup is available from 9 AM to 9 PM. Returns are available 24 hours a day."
   },
   {
     keywords: ["license", "driver license", "driver's license", "drivers license", "documents", "paperwork", "what do i need", "requirements", "required"],
-    response: "To rent, you need to be at least 21, have a valid unexpired driver's license, provide proof of active auto insurance, provide billing/contact information, and sign the rental agreement and addendum. A driver's license photo upload may be required."
+    response: "To rent, you need to be at least 21, have a valid unexpired driver's license, provide the declarations page of your active auto insurance policy, provide billing and contact information including your email address, and sign the rental agreement and addendum. A driver's license photo upload may be required."
   },
   {
     keywords: ["age", "old", "21", "under 25", "young driver", "younger"],
