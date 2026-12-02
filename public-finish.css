@@ -306,7 +306,8 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   .rental-footer details:not([open]) summary::after, .rental-footer details summary::after { content: ""; width: 8px; height: 8px; margin-right: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
   .rental-footer details[open] summary::after { transform: rotate(225deg); }
   .rental-footer a { display: inline-flex; align-items: center; min-height: 44px; }
-  .rental-footer-closing { margin-top: 16px; }
+  .rental-footer-closing { margin-top: 0; border-top: 0; gap: 4px; }
+  .rental-signature { justify-content: center; text-align: center; column-gap: 12px; }
 }
 
 .site-v2 .featured-price-card { display: flex; flex-direction: column; }
