@@ -266,7 +266,7 @@
   color: var(--v2-ink);
   font-size: clamp(40px, 5.2vw, 62px);
   line-height: 1;
-  letter-spacing: -0.048em;
+  letter-spacing: 0.01em;
   text-shadow: none !important;
 }
 
@@ -505,7 +505,7 @@
   color: var(--v2-ink);
   font-size: clamp(28px, 3.2vw, 42px);
   line-height: 1.02;
-  letter-spacing: -0.04em;
+  letter-spacing: 0.01em;
 }
 
 .site-v2 .section-heading > p:last-child,
@@ -703,7 +703,7 @@
 .site-v2 :where(.feature-card, .review-card, .insurance-card, .requirement-card, .agreement-card, .contact-card, .legal-card, .seo-detail-card, .seo-faq-card) h3 {
   margin-top: 0;
   color: var(--v2-ink);
-  letter-spacing: -0.025em;
+  letter-spacing: 0.01em;
 }
 
 .site-v2 :where(.feature-card, .review-card, .insurance-card, .requirement-card, .agreement-card, .contact-card, .legal-card, .seo-detail-card, .seo-faq-card) p,
@@ -773,7 +773,7 @@
   color: #171917;
   font-size: clamp(26px, 2vw, 30px);
   line-height: 1.08;
-  letter-spacing: -0.015em;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   text-shadow: none !important;
 }
@@ -826,7 +826,7 @@
 .site-v2 .vehicle-card h3 {
   margin: 0 0 6px;
   font-size: 20px;
-  letter-spacing: -0.025em;
+  letter-spacing: 0.01em;
 }
 
 .site-v2 .vehicle-card p {
