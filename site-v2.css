@@ -77,16 +77,12 @@
   padding-left: max(20px, calc((100vw - 1140px) / 2));
 }
 
-@media (max-width: 560px) {
-  .site-v2 .top-bar {
-    justify-content: center;
-    min-height: 32px;
-    padding: 6px 12px;
-    font-size: 11px;
-  }
-
-  .site-v2 .top-bar > div:last-child {
-    display: none;
+@media (max-width: 760px) {
+  .site-v2 .top-bar, .site-v2.home-page .top-bar {
+    flex-direction: row;
+    gap: 8px;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+    text-align: left;
   }
 }
 
@@ -1151,7 +1147,7 @@
   }
 }
 
-.site-v2 .rental-social, .site-v2 .top-bar > .rental-social {
+.site-v2 .rental-social {
   display: flex;
   align-items: center;
   justify-content: center;
