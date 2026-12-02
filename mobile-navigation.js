@@ -77,7 +77,16 @@ function setupMobileNavigation() {
       first.focus();
     }
   });
-  window.matchMedia("(max-width: 760px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse)").addEventListener("change", dismiss);
+  const mobile = window.matchMedia("(max-width: 760px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse)");
+  function positionSocials() {
+    dismiss();
+    const reserve = nav.querySelector(".nav-cta");
+    if (!socials || !reserve) return;
+    if (mobile.matches) trigger.before(socials);
+    else reserve.before(socials);
+  }
+  positionSocials();
+  mobile.addEventListener("change", positionSocials);
 }
 
 document.addEventListener("DOMContentLoaded", setupMobileNavigation);
