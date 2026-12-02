@@ -124,7 +124,7 @@
   margin: 0 auto;
   font-size: clamp(40px, 5.4vw, 62px);
   line-height: 1.1;
-  letter-spacing: -.02em;
+  letter-spacing: 0.01em;
   text-wrap: balance;
 }
 
@@ -154,7 +154,7 @@
   margin: 0 0 6px;
   color: var(--cars2-ink);
   font-size: 21px;
-  letter-spacing: -.025em;
+  letter-spacing: 0.01em;
   text-align: center;
 }
 
@@ -505,7 +505,7 @@
   margin: 0 0 6px;
   color: var(--cars2-ink);
   font-size: 22px;
-  letter-spacing: -.03em;
+  letter-spacing: 0.01em;
 }
 
 .cars2-insurance-top-copy > p:last-child {
@@ -694,7 +694,7 @@
   margin: 0;
   font-size: 22px;
   line-height: 1.1;
-  letter-spacing: -.035em;
+  letter-spacing: 0.01em;
 }
 
 .cars2-card-meta {
@@ -725,7 +725,7 @@
 
 .cars2-card-price strong {
   font-size: 25px;
-  letter-spacing: -.035em;
+  letter-spacing: 0.01em;
 }
 
 .cars2-card-price span {
@@ -787,7 +787,7 @@
   margin: 5px 0 11px;
   font-size: clamp(30px, 4vw, 44px);
   line-height: 1.02;
-  letter-spacing: -.045em;
+  letter-spacing: 0.01em;
 }
 
 .cars2-insurance-heading > p:last-child {
@@ -831,7 +831,7 @@
 
 .cars2-insurance-grid strong {
   font-size: 21px;
-  letter-spacing: -.025em;
+  letter-spacing: 0.01em;
 }
 
 .cars2-insurance-grid p {
@@ -957,7 +957,7 @@
   margin: 0;
   font-size: clamp(38px, 5vw, 58px);
   line-height: 1;
-  letter-spacing: -.055em;
+  letter-spacing: 0.01em;
 }
 
 .cars2-vehicle-meta {
@@ -974,7 +974,7 @@
 .cars2-detail-copy h2 {
   margin: 0 0 12px;
   font-size: 20px;
-  letter-spacing: -.025em;
+  letter-spacing: 0.01em;
 }
 
 .cars2-detail-copy section p {
@@ -1083,7 +1083,7 @@
   margin: 5px 36px 12px 0;
   font-size: 30px;
   line-height: 1.05;
-  letter-spacing: -.04em;
+  letter-spacing: 0.01em;
 }
 
 .cars2-insurance-modal-panel > p:not(.eyebrow) {
@@ -1140,7 +1140,7 @@ body.cars2-modal-open {
 
 .cars2-detail-price strong {
   font-size: 31px;
-  letter-spacing: -.045em;
+  letter-spacing: 0.01em;
 }
 
 .cars2-detail-price span {
