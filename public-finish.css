@@ -463,3 +463,11 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   .site-header .rental-social { margin-left:auto; }
   .site-header .mobile-menu-btn { order:2; }
 }
+
+.site-v2 .top-bar, .site-v2.home-page .top-bar { justify-content: center; text-align: center; }
+@media (min-width:761px) {
+  .site-v2 .site-header:has(nav .rental-social) { display:flex; }
+  .site-v2 .site-header nav:has(.rental-social) { flex:1; padding:0; width:auto; margin-left:12px; }
+  .site-header nav:has(.rental-social) > a:first-child, .site-header nav .rental-social { margin-left:auto; }
+  .site-v2 .site-header nav:has(.rental-social) > .nav-cta { position:static; }
+}
