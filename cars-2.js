@@ -428,6 +428,7 @@
     return `
       <article class="cars2-vehicle-card" data-gallery-vehicle-id="${escapeHtml(vehicle.id)}" data-gallery-index="0">
         <div class="cars2-card-image">
+          <span class="cars2-card-status ${statusClass}" aria-label="${escapeHtml(statusLabel)}" title="${escapeHtml(statusLabel)}">${escapeHtml(status)}</span>
           <img data-card-image src="${escapeHtml(images[0])}" alt="${escapeHtml(vehicle.name || "Rent Me CT vehicle")} photo 1 of ${images.length}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}'" />
           <button class="cars2-card-gallery-arrow previous" type="button" data-gallery-direction="-1" aria-label="Show previous photo of ${escapeHtml(vehicle.name || "vehicle")}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
@@ -438,10 +439,7 @@
           <span class="cars2-card-gallery-counter" aria-live="polite">1 / ${images.length}</span>
         </div>
         <div class="cars2-card-body">
-          <div class="cars2-card-header">
-            <h2>${escapeHtml(vehicleCardName(vehicle))}</h2>
-            <span class="cars2-card-status ${statusClass}" aria-label="${escapeHtml(statusLabel)}" title="${escapeHtml(statusLabel)}">${escapeHtml(status)}</span>
-          </div>
+          <h2>${escapeHtml(vehicleCardName(vehicle))}</h2>
           <p class="cars2-card-meta">${escapeHtml(vehicleFleetLabel(vehicle))}</p>
           <ul>
             ${highlights.map((feature) => `<li>${escapeHtml(feature)}</li>`).join("")}
