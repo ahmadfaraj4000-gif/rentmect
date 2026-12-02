@@ -10,14 +10,16 @@
   <link rel="canonical" href="https://rentmect.com/cars-2.html" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png?v=2" />
   <link rel="stylesheet" href="styles.css?v=20260816-calendar-picker-2" />
-  <link rel="stylesheet" href="site-v2.css?v=20261201-banner-2" />
+  <link rel="stylesheet" href="site-v2.css?v=20261201-solid" />
   <link rel="stylesheet" href="cars-2.css?v=20260819-card-hierarchy-1" />
   <link rel="stylesheet" href="booking-picker.css?v=20260818-from-until-2" />
   <script src="fleet-gallery-data.js" defer></script>
-  <script src="script.js?v=20261201-menu-hours" defer></script>
+  <script src="script.js?v=20261201-solid" defer></script>
   <script src="cars-2.js?v=20261201-menu-hours" defer></script>
   <script src="booking-picker.js?v=20260816-mobile-sheet-1" defer></script>
   <script src="mobile-navigation.js?v=20261201" defer></script>
+  <link rel="stylesheet" href="public-finish.css?v=20261201">
+  <script src="public-preferences.js?v=20261201" defer></script>
 </head>
 <body class="site-v2 cars-v2-page">
   <a class="skip-link" href="#cars2Main">Skip to main content</a>
@@ -261,34 +263,42 @@
     </div>
   </main>
 
-  <footer class="site-footer">
-    <div class="footer-brand">
-      <img src="assets/logo.png" alt="Rent Me CT Logo" />
-      <p>Reliable car rentals in Farmington, Connecticut.</p>
-    </div>
-
-    <div class="footer-contact">
-      <h3>Contact</h3>
-      <p>Pickup details provided after checkout.</p>
-      <p><a href="tel:+18605586031" data-contact-modal>860-558-6031</a></p>
-    </div>
-
-    <div class="footer-links">
-      <h3>Quick Links</h3>
-      <a href="cars-2.html">Cars</a>
-      <a href="requirements.html">Requirements</a>
-      <a href="agreement.html">Rental Agreement</a>
-      <a href="tel:+18605586031" data-contact-modal>Contact</a>
-      <a href="cars-2.html">Reserve Now</a>
-    </div>
-
-    <div class="footer-bottom">
-      <p class="powered-credit">Powered by <a href="https://reimagebs.com" target="_blank" rel="noopener">REIMAGE BUSINESS SOLUTIONS</a></p>
-      <nav class="footer-legal" aria-label="Legal links">
-        <a href="privacy-policy.html">Privacy Policy</a>
-        <a href="terms.html">Terms</a>
-        <a href="ftc-disclosure.html">FTC Disclosure</a>
+  <footer class="rental-footer">
+    <div class="rental-footer-inner">
+      <nav class="rental-footer-groups" aria-label="Rental information">
+        <details open><summary>Reservations</summary><ul>
+          <li><a href="cars-2.html">Browse cars and book</a></li>
+          <li><a href="https://login.rentmect.com/">Client portal</a></li>
+          <li><a href="requirements.html">Rental requirements</a></li>
+          <li><a href="agreement.html">Rental agreement</a></li>
+          <li><a href="contact.html">Contact and pickup</a></li>
+          <li><a href="tel:+18605586031">Call 860-558-6031</a></li>
+        </ul></details>
+        <details open><summary>Locations</summary><ul>
+          <li><a href="car-rental-farmington-ct.html">Farmington pickup</a></li>
+          <li><a href="bradley-airport-car-rental.html">Bradley International Airport travelers</a></li>
+          <li><a href="hartford-business-car-rentals.html">Hartford business travel</a></li>
+          <li><a href="new-britain-replacement-car-rentals.html">New Britain replacement cars</a></li>
+          <li><a href="west-hartford-family-suv-rentals.html">West Hartford family SUVs</a></li>
+        </ul></details>
+        <details open><summary>Rental guides</summary><ul>
+          <li><a href="connecticut-passenger-van-rentals.html">Passenger vans for group trips</a></li>
+          <li><a href="weekly-car-rental-ct.html">Weekly car rentals</a></li>
+          <li><a href="luxury-car-rental-connecticut.html">Luxury cars in Connecticut</a></li>
+          <li><a href="rental-policies.html">Deposits, cancellations and rental policies</a></li>
+        </ul></details>
       </nav>
+      <div class="rental-footer-closing">
+        <div class="rental-signature"><a href="index.html"><img src="assets/logo.png" alt="Rent Me CT home" width="98"></a><span>© 2026 Rent Me CT</span></div>
+        <nav class="rental-legal" aria-label="Legal and privacy">
+          <a href="privacy-policy.html">Privacy policy</a><a href="terms.html">Terms of service</a>
+          <a href="accessibility.html">Accessibility</a><a href="cookie-policy.html">Cookie policy</a>
+          <a href="cookie-policy.html" data-manage-cookie-preferences>Cookie settings</a>
+          <a href="privacy-choices.html">Do not sell or share my personal information</a>
+          <a href="ftc-disclosure.html">FTC disclosure</a><a href="sitemap.html">Sitemap</a>
+        </nav>
+        <a class="rental-credit" href="https://reimagebs.com/">Powered by RE IMAGE Business Solutions</a>
+      </div>
     </div>
   </footer>
 

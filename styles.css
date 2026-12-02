@@ -30,9 +30,7 @@ body {
   margin: 0;
   font-family: Inter, Arial, Helvetica, sans-serif;
   color: var(--text);
-  background:
-    radial-gradient(circle at top left, rgba(229, 9, 20, 0.11), transparent 28%),
-    linear-gradient(180deg, #ffffff 0%, #f3f3f5 100%);
+  background: #f5f6f4;
 }
 
 a {
@@ -67,8 +65,7 @@ img {
 /* TOP BAR */
 
 .top-bar {
-  background:
-    linear-gradient(135deg, #ff2932 0%, #c90009 48%, #790006 100%);
+  background: #123d2a;
   color: var(--white);
   display: flex;
   justify-content: space-between;
@@ -92,8 +89,7 @@ img {
   position: sticky;
   top: 0;
   z-index: 100;
-  background:
-    linear-gradient(180deg, rgba(255,255,255,0.96), rgba(245,245,247,0.9));
+  background: #fff;
   backdrop-filter: blur(26px) saturate(180%);
   display: flex;
   align-items: center;
@@ -144,13 +140,7 @@ img {
 
 .nav-cta,
 .btn-primary {
-  background:
-    linear-gradient(
-      145deg,
-      #c40f1a 0%,
-      #97000a 42%,
-      #4f0004 100%
-    );
+  background: #123d2a;
 
   color: var(--white);
 
@@ -179,7 +169,7 @@ img {
 }
 
 .btn-secondary {
-  background: linear-gradient(145deg, #181e2b, #05070c);
+  background: #18251e;
   color: var(--white);
   padding: 15px 25px;
   box-shadow:
@@ -203,13 +193,7 @@ img {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background:
-    linear-gradient(
-      145deg,
-      #c40f1a 0%,
-      #97000a 42%,
-      #4f0004 100%
-    );
+  background: #123d2a;
   color: #ffffff !important;
   border: 1px solid rgba(255,255,255,0.08);
   border-radius: 999px;
@@ -236,11 +220,7 @@ img {
   justify-content: center;
   padding: 96px 6%;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 60% 40%, rgba(229, 9, 20, 0.22), transparent 36%),
-    radial-gradient(circle at 28% 22%, rgba(214, 180, 106, 0.11), transparent 22%),
-    linear-gradient(120deg, rgba(0,0,0,0.96), rgba(0,0,0,0.63) 48%, rgba(0,0,0,0.94)),
-    url("assets/background.webp");
+  background: url("assets/background.webp");
   background-size: cover;
   background-position: center;
   color: var(--white);
@@ -252,7 +232,7 @@ img {
   position: absolute;
   inset: auto 0 0 0;
   height: 220px;
-  background: linear-gradient(to bottom, transparent, rgba(3,4,9,0.96));
+  background: transparent;
   pointer-events: none;
 }
 
@@ -300,8 +280,7 @@ img {
   padding: 30px;
   color: var(--white);
   border-radius: 32px;
-  background:
-    linear-gradient(145deg, rgba(255,255,255,0.13), rgba(255,255,255,0.045));
+  background: #28332c;
   backdrop-filter: blur(24px) saturate(160%);
   border: 1px solid rgba(255,255,255,0.18);
   box-shadow:
@@ -372,9 +351,9 @@ img {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 42px;
-  background-image:
-    linear-gradient(45deg, transparent 50%, #10131b 50%),
-    linear-gradient(135deg, #10131b 50%, transparent 50%);
+  background-image: none;
+  appearance: auto;
+  -webkit-appearance: auto;
   background-position:
     calc(100% - 20px) 50%,
     calc(100% - 14px) 50%;
@@ -383,13 +362,7 @@ img {
 }
 
 .quick-booking-form button {
-  background:
-    linear-gradient(
-      145deg,
-      #c40f1a 0%,
-      #97000a 42%,
-      #4f0004 100%
-    );
+  background: #123d2a;
   color: var(--white);
   border: 0;
   border-radius: 18px;
@@ -471,8 +444,7 @@ img {
 .contact-form,
 .checkout-box,
 .booking-panel {
-  background:
-    linear-gradient(145deg, rgba(255,255,255,0.98), rgba(244,244,247,0.94));
+  background: #fff;
   border: 1px solid rgba(0,0,0,0.06);
   border-radius: var(--radius);
   box-shadow:
@@ -508,10 +480,7 @@ img {
 /* DARK PREMIUM SECTION */
 
 .dark-section {
-  background:
-    radial-gradient(circle at top right, rgba(229,9,20,0.22), transparent 34%),
-    radial-gradient(circle at bottom left, rgba(214,180,106,0.08), transparent 26%),
-    linear-gradient(145deg, #030409 0%, #101522 100%);
+  background: #17251d;
   color: var(--white);
 }
 
@@ -548,8 +517,7 @@ img {
 }
 
 .stats-grid div {
-  background:
-    linear-gradient(145deg, rgba(255,255,255,0.075), rgba(255,255,255,0.025));
+  background: #28352d;
   backdrop-filter: blur(18px);
   border: 1px solid rgba(255,255,255,0.11);
   border-radius: var(--radius);
@@ -607,12 +575,7 @@ img {
   content: "";
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(
-      to bottom,
-      rgba(255,255,255,0.00),
-      rgba(0,0,0,0.08)
-    );
+  background: transparent;
   pointer-events: none;
 }
 
@@ -720,7 +683,7 @@ img {
 
 .availability {
   display: inline-flex;
-  background: linear-gradient(135deg, #48db42, #159c12);
+  background: #247324;
   color: var(--white);
   font-weight: 950;
   border-radius: 999px;
@@ -761,9 +724,7 @@ img {
 /* REVIEWS */
 
 .reviews-section {
-  background:
-    radial-gradient(circle at top left, rgba(229,9,20,0.08), transparent 26%),
-    var(--gray);
+  background: #f4f6f3;
 }
 
 .review-grid {
@@ -785,9 +746,7 @@ img {
 /* CTA */
 
 .cta-section {
-  background:
-    radial-gradient(circle at top left, rgba(255,255,255,0.22), transparent 26%),
-    linear-gradient(135deg, #ff3036 0%, #cf000a 52%, #790006 100%);
+  background: #123d2a;
   color: var(--white);
   text-align: center;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.24);
@@ -801,9 +760,7 @@ img {
 /* FOOTER */
 
 .site-footer {
-  background:
-    radial-gradient(circle at top right, rgba(229,9,20,0.13), transparent 28%),
-    linear-gradient(145deg, #030409 0%, #10141d 100%);
+  background: #15241c;
   color: var(--white);
   padding: 66px 6%;
   display: grid;
@@ -936,9 +893,7 @@ img {
   width: min(520px, 100%);
   padding: 34px;
   border-radius: var(--radius);
-  background:
-    radial-gradient(circle at top right, rgba(229,9,20,0.16), transparent 34%),
-    linear-gradient(145deg, #ffffff, #f4f5f8);
+  background: #fff;
   border: 1px solid rgba(255,255,255,0.55);
   box-shadow: 0 34px 90px rgba(0,0,0,0.35);
 }
@@ -1033,7 +988,7 @@ body.promo-modal-open {
 .promo-modal-backdrop {
   position: absolute;
   inset: 0;
-  background: linear-gradient(145deg, rgba(4, 42, 20, 0.84), rgba(76, 0, 7, 0.86));
+  background: rgb(7 18 12 / 70%);
   backdrop-filter: blur(14px) saturate(125%);
 }
 
@@ -1047,10 +1002,7 @@ body.promo-modal-open {
   color: #101713;
   border: 1px solid rgba(16, 93, 44, 0.18);
   border-radius: 32px;
-  background:
-    radial-gradient(circle at 92% 2%, rgba(196, 15, 26, 0.13), transparent 31%),
-    radial-gradient(circle at 5% 98%, rgba(18, 138, 58, 0.15), transparent 34%),
-    linear-gradient(145deg, #ffffff, #f5faf6 72%);
+  background: #fff;
   box-shadow: 0 44px 120px rgba(0, 0, 0, 0.42), inset 0 5px 0 #128a3a;
   animation: promo-modal-in 0.38s ease both;
 }
@@ -1061,7 +1013,7 @@ body.promo-modal-open {
   inset: 0;
   pointer-events: none;
   border-radius: inherit;
-  background: linear-gradient(115deg, rgba(18,138,58,0.04), transparent 36%);
+  background: transparent;
 }
 
 .promo-modal-close {
@@ -1212,7 +1164,7 @@ body.promo-modal-open {
   margin-top: 18px;
   padding: 16px 22px;
   border-radius: 999px;
-  background: linear-gradient(145deg, #e8242f, #97000a 55%, #660006);
+  background: #123d2a;
   color: #ffffff;
   font-weight: 950;
   box-shadow: 0 18px 42px rgba(151, 0, 10, 0.35), inset 0 1px 0 rgba(255,255,255,0.2);
@@ -1236,10 +1188,7 @@ body.promo-modal-open {
   gap: 30px;
   padding: 16px 6%;
   color: #101713;
-  background:
-    radial-gradient(circle at 10% 0%, rgba(18,138,58,0.11), transparent 28%),
-    radial-gradient(circle at 92% 100%, rgba(196,15,26,0.10), transparent 30%),
-    #ffffff;
+  background: #fff;
   border-top: 5px solid #128a3a;
   box-shadow: 0 -18px 54px rgba(5, 45, 20, 0.19), inset 0 -3px 0 #a80712;
 }
@@ -1348,9 +1297,7 @@ body.promo-banner-active .chatbot {
 .page-hero {
   padding: 96px 6%;
   text-align: center;
-  background:
-    radial-gradient(circle at top, rgba(229,9,20,0.13), transparent 35%),
-    linear-gradient(180deg, #ffffff, #f4f4f6);
+  background: #fff;
 }
 
 .page-hero h1 {
@@ -1411,8 +1358,7 @@ body.promo-banner-active .chatbot {
   align-items: center;
   justify-content: space-between;
   gap: 28px;
-  background:
-    linear-gradient(135deg, rgba(255,255,255,0.98), rgba(246,247,250,0.94));
+  background: #fff;
   border: 1px solid rgba(0,0,0,0.08);
   border-left: 6px solid var(--red);
   border-radius: 20px;
@@ -1468,13 +1414,7 @@ body.promo-banner-active .chatbot {
 
 .filter-btn.active,
 .filter-btn:hover {
-  background:
-    linear-gradient(
-      145deg,
-      #c40f1a 0%,
-      #97000a 44%,
-      #4f0004 100%
-    );
+  background: #123d2a;
   color: var(--white);
   border-color: transparent;
   box-shadow: var(--shadow-red);
@@ -1692,13 +1632,7 @@ body.modal-open {
   width: 66px;
   height: 66px;
 
-  background:
-    linear-gradient(
-      145deg,
-      #c40f1a 0%,
-      #97000a 44%,
-      #4f0004 100%
-    );
+  background: #123d2a;
 
   color: var(--white);
   border: 0;
@@ -1732,8 +1666,7 @@ body.modal-open {
 }
 
 .chatbot-header {
-  background:
-    linear-gradient(145deg, #05070c, #171d29);
+  background: #17251d;
   color: var(--white);
   padding: 18px;
   display: flex;
@@ -1790,8 +1723,7 @@ body.modal-open {
 }
 
 .chatbot-form button {
-  background:
-    linear-gradient(145deg, #ff3941 0%, #e50914 44%, #930008 100%);
+  background: #123d2a;
   color: var(--white);
   border: 0;
   border-radius: 14px;
@@ -1940,14 +1872,7 @@ body.modal-open {
     min-height: auto;
     padding: 70px 5% 58px;
 
-    background:
-      linear-gradient(
-        180deg,
-        rgba(0,0,0,0.72) 0%,
-        rgba(45,10,14,0.68) 45%,
-        rgba(0,0,0,0.82) 100%
-      ),
-      url("assets/background.webp");
+    background: url("assets/background.webp");
 
     background-size: cover;
     background-position: center 42%;
@@ -2436,8 +2361,7 @@ body.modal-open {
 .seo-link-card,
 .seo-detail-card,
 .seo-faq-card {
-  background:
-    linear-gradient(145deg, rgba(255,255,255,0.98), rgba(244,244,247,0.94));
+  background: #fff;
   border: 1px solid rgba(0,0,0,0.06);
   border-radius: var(--radius);
   box-shadow:
@@ -2518,10 +2442,7 @@ body.modal-open {
   padding: 96px 6%;
   text-align: center;
   color: var(--white);
-  background:
-    radial-gradient(circle at 55% 28%, rgba(229,9,20,0.24), transparent 34%),
-    linear-gradient(120deg, rgba(0,0,0,0.96), rgba(0,0,0,0.74) 48%, rgba(0,0,0,0.96)),
-    url("https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1900&q=90");
+  background: url("assets/background.webp");
   background-size: cover;
   background-position: center;
   position: relative;
@@ -2533,7 +2454,7 @@ body.modal-open {
   position: absolute;
   inset: auto 0 0 0;
   height: 180px;
-  background: linear-gradient(to bottom, transparent, rgba(3,4,9,0.94));
+  background: transparent;
 }
 
 .seo-landing-inner {
@@ -2605,7 +2526,7 @@ body.modal-open {
   height: 520px;
   top: -140px;
   right: -120px;
-  background: radial-gradient(circle, rgba(229,9,20,0.28), transparent 68%);
+  background: transparent;
   animation: redGlowFloatOne 12s ease-in-out infinite alternate;
 }
 
@@ -2614,7 +2535,7 @@ body.modal-open {
   height: 420px;
   bottom: 80px;
   left: -120px;
-  background: radial-gradient(circle, rgba(255,41,50,0.18), transparent 70%);
+  background: transparent;
   animation: redGlowFloatTwo 15s ease-in-out infinite alternate;
 }
 
@@ -2693,16 +2614,7 @@ body.modal-open {
   width: 90%;
   height: 180px;
 
-  background:
-    radial-gradient(circle at 18% 22%, rgba(255,255,255,0.16), transparent 8%),
-    radial-gradient(circle at 50% 22%, rgba(255,255,255,0.18), transparent 8%),
-    radial-gradient(circle at 82% 22%, rgba(255,255,255,0.16), transparent 8%),
-
-    linear-gradient(
-      to bottom,
-      rgba(255,255,255,0.10),
-      transparent 70%
-    );
+  background: transparent;
 
   filter: blur(10px);
 
@@ -2720,17 +2632,7 @@ body.modal-open {
   position: absolute;
   inset: 0;
 
-  background:
-    radial-gradient(
-      ellipse at left center,
-      rgba(255, 20, 20, 0.10),
-      transparent 42%
-    ),
-    radial-gradient(
-      ellipse at right center,
-      rgba(255, 20, 20, 0.10),
-      transparent 42%
-    );
+  background: transparent;
 
   opacity: 0.18;
 
@@ -2784,12 +2686,7 @@ body.modal-open {
 .contact-form input,
 .contact-form select,
 .contact-form textarea {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255,255,255,0.98),
-      rgba(248,248,250,0.96)
-    );
+  background: #fff;
 
   border: 1px solid rgba(0,0,0,0.04);
 
@@ -2843,12 +2740,7 @@ body.modal-open {
 /* make the cards feel more premium */
 .contact-card,
 .contact-form {
-  background:
-    linear-gradient(
-      145deg,
-      rgba(255,255,255,0.96),
-      rgba(245,245,247,0.93)
-    );
+  background: #fff;
 
   box-shadow:
     0 30px 80px rgba(15,23,42,0.08),
@@ -2859,9 +2751,7 @@ body.modal-open {
 .insurance-section {
   padding-top: 82px;
   padding-bottom: 82px;
-  background:
-    radial-gradient(circle at top, rgba(151,0,10,0.08), transparent 34%),
-    linear-gradient(180deg, #ffffff 0%, #f5f5f7 100%);
+  background: #f4f6f3;
 }
 
 .compact-heading {
@@ -2883,8 +2773,7 @@ body.modal-open {
 .insurance-card {
   padding: 34px;
   border-radius: var(--radius);
-  background:
-    linear-gradient(145deg, rgba(255,255,255,0.98), rgba(245,245,247,0.95));
+  background: #fff;
   border: 1px solid rgba(0,0,0,0.055);
   box-shadow:
     0 24px 70px rgba(8,11,18,0.10),
@@ -3039,12 +2928,7 @@ body.modal-open {
   gap: 14px;
   padding: 28px;
   border-radius: var(--radius);
-  background:
-    linear-gradient(
-      145deg,
-      rgba(255,255,255,0.98),
-      rgba(244,244,247,0.94)
-    );
+  background: #fff;
   border: 1px solid rgba(0,0,0,0.06);
   color: #050812;
   text-decoration: none;
@@ -3296,9 +3180,9 @@ body.modal-open {
 .availability-card .availability-field-date input {
   appearance: none;
   -webkit-appearance: none;
-  background-image:
-    linear-gradient(45deg, transparent 50%, #151816 50%),
-    linear-gradient(135deg, #151816 50%, transparent 50%);
+  background-image: none;
+  appearance: auto;
+  -webkit-appearance: auto;
   background-position:
     calc(100% - 18px) 50%,
     calc(100% - 13px) 50%;
@@ -3416,236 +3300,3 @@ body.modal-open {
 }
 
 /* ===== END SHARED AVAILABILITY CARD ===== */
-
-/* ===== SHARED PRIVACY CONSENT =====
-   Used on every public page, including both fleet implementations. */
-
-.privacy-banner {
-  position: fixed;
-  z-index: 10000;
-  right: 18px;
-  bottom: 18px;
-  left: 18px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 22px;
-  box-sizing: border-box;
-  width: auto;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 18px;
-  border: 1px solid #cbd8d0;
-  border-radius: 16px;
-  background: #ffffff;
-  color: #16211b;
-  box-shadow: 0 22px 70px rgba(4, 24, 14, 0.24);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  text-align: left;
-}
-
-.privacy-banner[hidden],
-.privacy-modal[hidden] {
-  display: none !important;
-}
-
-.privacy-banner strong {
-  display: block;
-  margin-bottom: 4px;
-  color: #16211b;
-  font-size: 16px;
-}
-
-.privacy-banner p {
-  max-width: 760px;
-  margin: 0 0 4px;
-  color: #4f5f56;
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1.5;
-}
-
-.privacy-banner a,
-.privacy-detail-link a {
-  color: #14593a;
-  font-weight: 750;
-}
-
-.privacy-banner-actions,
-.privacy-modal-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.privacy-banner-actions button,
-.privacy-modal-actions button {
-  min-height: 44px;
-  padding: 10px 14px;
-  border: 1px solid #1b5d40;
-  border-radius: 9px;
-  background: #174d36;
-  color: #ffffff;
-  font: inherit;
-  font-weight: 800;
-  box-shadow: none;
-  cursor: pointer;
-}
-
-.privacy-banner-actions button:focus-visible,
-.privacy-modal-actions button:focus-visible,
-.privacy-modal-close:focus-visible,
-.footer-privacy-button:focus-visible {
-  outline: 3px solid #f0b429;
-  outline-offset: 3px;
-}
-
-.privacy-modal {
-  position: fixed;
-  z-index: 10010;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  padding: 18px;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-}
-
-.privacy-modal-backdrop {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  background: rgba(4, 14, 9, 0.7);
-}
-
-.privacy-modal-panel {
-  position: relative;
-  z-index: 1;
-  box-sizing: border-box;
-  width: min(680px, 100%);
-  max-height: min(760px, calc(100dvh - 36px));
-  overflow: auto;
-  padding: 24px;
-  border: 1px solid #cbd8d0;
-  border-radius: 18px;
-  background: #ffffff;
-  color: #16211b;
-  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.32);
-}
-
-.privacy-modal-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-}
-
-.privacy-modal-header .eyebrow {
-  margin: 0 0 6px;
-  color: #174d36;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-}
-
-.privacy-modal-header h2 {
-  margin: 0;
-  color: #16211b;
-  font-size: clamp(24px, 4vw, 34px);
-  line-height: 1.1;
-  text-shadow: none;
-}
-
-.privacy-modal-close {
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid #cbd8d0;
-  border-radius: 10px;
-  background: #f5f8f6;
-  color: #16211b;
-  font-size: 26px;
-  box-shadow: none;
-  cursor: pointer;
-}
-
-.privacy-choice-list {
-  display: grid;
-  gap: 10px;
-  margin: 20px 0;
-}
-
-.privacy-choice-list label {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 18px;
-  padding: 14px;
-  border: 1px solid #dce5df;
-  border-radius: 12px;
-  background: #f8faf9;
-}
-
-.privacy-choice-list label span {
-  display: grid;
-  gap: 3px;
-}
-
-.privacy-choice-list small {
-  color: #536159;
-  line-height: 1.45;
-}
-
-.privacy-choice-list input {
-  width: 22px;
-  height: 22px;
-  accent-color: #174d36;
-}
-
-.privacy-gpc-notice {
-  padding: 12px 14px;
-  border-left: 4px solid #174d36;
-  border-radius: 0 10px 10px 0;
-  background: #eef7f1;
-  color: #173c2b;
-}
-
-.privacy-detail-link {
-  margin: 16px 0 0;
-}
-
-.privacy-modal-open {
-  overflow: hidden;
-}
-
-@media (max-width: 760px) {
-  .privacy-banner {
-    grid-template-columns: 1fr;
-    right: 10px;
-    bottom: 10px;
-    left: 10px;
-    gap: 12px;
-    padding: 15px;
-  }
-
-  .privacy-banner-actions,
-  .privacy-modal-actions {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-
-  .privacy-banner-actions button,
-  .privacy-modal-actions button {
-    width: 100%;
-  }
-
-  .privacy-modal-panel {
-    padding: 18px;
-  }
-}
-
-/* ===== END SHARED PRIVACY CONSENT ===== */
