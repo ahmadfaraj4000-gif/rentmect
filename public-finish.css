@@ -404,13 +404,12 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   }
 }
 
-.rental-credit { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.rental-credit { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35em; }
 .rental-footer .rental-credit a {
   display: inline-flex; align-items: center; min-height: 44px;
-  padding: 8px 16px; border-radius: 999px; background: #123d2a;
-  color: white; font-size: 14px; font-weight: 700; text-decoration: none;
+  color: #45614e; font-size: 14px; font-weight: 700; text-decoration: none;
 }
-.rental-footer .rental-credit a:hover { background: #1d5039; }
+.rental-footer .rental-credit a:is(:hover, :focus-visible, :active) { color: #101b14; }
 @media (min-width: 641px) and (max-width: 900px) {
   .rental-footer-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
