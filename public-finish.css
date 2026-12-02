@@ -405,3 +405,24 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 @media (min-width: 641px) and (max-width: 900px) {
   .rental-footer-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Inherited by both persistent and hover-only text decorations. */
+.site-v2 { text-underline-offset: max(4px, 0.24em); text-decoration-skip-ink: auto; }
+
+.site-v2 .sitemap-groups ul { list-style: none; padding: 0; }
+.site-v2 .sitemap-groups li { margin: 0; }
+.site-v2 .sitemap-groups li > :is(a, button) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 4px;
+  color: #171917;
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  line-height: 1.45;
+  text-decoration: none;
+}
+.site-v2 .sitemap-groups li > :is(a, button):is(:hover, :focus-visible, :active) { color: #187044; }
+.site-v2 .sitemap-groups li > :is(a, button):focus-visible { outline: 2px solid #187044; outline-offset: 2px; }

@@ -849,7 +849,6 @@ img {
 .footer-legal .footer-privacy-button:hover {
   color: #ffffff;
   text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .powered-credit {
