@@ -69,6 +69,7 @@ document.addEventListener("DOMContentLoaded", function () {
   setupVehicleGalleries();
   setupReviewCarousel();
   loadAdminVehicleImages();
+  updateFeaturedRates();
   restoreBookingPreview();
   setupContactModal();
   window.syncVehicleAvailability?.();
@@ -277,6 +278,27 @@ async function fetchSitePromotions() {
   } catch (error) {
     console.warn("Using the built-in promotion because Promotion Manager is unavailable.", error);
     return { ok: false, promotions: [] };
+  }
+}
+
+async function updateFeaturedRates() {
+  const cards = document.querySelectorAll(".featured-price-card[data-vehicle-id]");
+  if (!cards.length) return;
+  const ids = Array.from(cards, card => card.dataset.vehicleId);
+  const query = new URLSearchParams({ select: "id,daily_rate", published: "eq.true", id: `in.(${ids.join(",")})` });
+  try {
+    const response = await fetchWithDeadline(`${SITE_VEHICLES_API_URL}?${query}`, {
+      headers: { apikey: SITE_PROMOTIONS_ANON_KEY, Authorization: `Bearer ${SITE_PROMOTIONS_ANON_KEY}` },
+    });
+    if (!response.ok) return;
+    const rates = new Map((await response.json()).map(vehicle => [vehicle.id, Number(vehicle.daily_rate)]));
+    for (const card of cards) {
+      const price = card.querySelector(".featured-rental-price");
+      const rate = rates.get(card.dataset.vehicleId);
+      if (price && rate > 0) price.textContent = `From $${(rate * Number(price.dataset.days)).toFixed(0)} / ${price.dataset.days} days`;
+    }
+  } catch {
+    // Visitors can still check rates on the fleet page.
   }
 }
 
@@ -1268,8 +1290,8 @@ function toggleChatbot() {
 
 const RENT_ME_CT_CHATBOT_TOPICS = [
   {
-    keywords: ["insurance", "insured", "coverage", "declaration", "policy", "own insurance", "wheelbase insurance"],
-    response: "Yes, every renter must have valid insurance before pickup. You can bring your own active auto insurance, review the third-party coverage options on our site, or choose available Wheelbase insurance during checkout. If you opt out of Wheelbase insurance, have your insurance declaration page ready for review."
+    keywords: ["insurance", "insured", "coverage", "declaration", "policy", "own insurance"],
+    response: "Valid coverage is required before pickup. If you use personal auto insurance, upload your declarations page showing the policyholder, effective dates, and coverage. You can also review the third-party options on our site."
   },
   {
     keywords: ["deposit", "security deposit", "hold", "refundable", "200", "2000"],
@@ -1333,7 +1355,7 @@ const RENT_ME_CT_CHATBOT_TOPICS = [
   },
   {
     keywords: ["available", "availability", "reserve", "reservation", "book", "booking", "car available", "choose a car"],
-    response: "To check availability, choose your pickup and return dates on the fleet page, then select a vehicle. Final availability, renter details, documents, insurance, and payment are confirmed through Wheelbase checkout."
+    response: "To check availability, choose your pickup and return dates on the fleet page, then select a vehicle. Final availability, renter details, documents, insurance, and payment are confirmed during checkout."
   },
   {
     keywords: ["cars", "vehicles", "fleet", "suv", "sedan", "luxury", "truck", "van", "audi", "bmw", "mercedes", "cadillac", "ford", "dodge", "kia", "buick"],

@@ -10,7 +10,7 @@ Rental Length: Flexible based on vehicle availability
 Daily Mileage: 250 miles per day included
 Extra Mileage: $0.35 per mile
 Security Deposit: Required and varies by vehicle/rental risk
-Insurance: Renters must provide active auto insurance and upload the insurance declaration page unless Rent Me CT confirms otherwise in writing
+Insurance: Valid personal auto insurance or eligible third-party rental coverage is required before pickup.
 
 ## Primary Pages
 
@@ -86,8 +86,7 @@ Rent Me CT requirements include:
 - Renter must have a valid, unexpired driver license
 - Only approved drivers listed on the rental may operate the vehicle
 - Driver license photo upload may be required
-- The declarations page of your active auto insurance policy is required
-- Customers must upload the insurance declaration page showing the policyholder, active dates, and coverage; other insurance documents may be rejected
+- For personal auto insurance, upload the declarations page showing the policyholder, effective dates, and coverage.
 - The renter's full legal name must exactly match the government ID; if the ID shows a middle name, enter it immediately after the first name for Stripe Identity matching
 - Renters must provide billing and contact information, including an email address
 - Signed rental agreement and addendum are required
