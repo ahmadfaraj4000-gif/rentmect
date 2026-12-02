@@ -237,9 +237,25 @@
 }
 .site-v2 .menu-links nav a { border-radius: 0; }
 .site-v2 .reviews-section {
-  background: #f6f8f5;
-  border-block: 1px solid #cdd7d0;
+  padding-block: clamp(12px, 2vw, 28px) clamp(24px, 4vw, 50px);
+  background: transparent;
+  border: 0;
   box-shadow: none;
+}
+.site-v2.home-page .reviews-section .section-heading { margin-bottom: 16px; }
+.site-v2.home-page .review-slide {
+  min-height: 0;
+  padding: 8px clamp(4px, 3vw, 34px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  transition: none;
+}
+.site-v2.home-page .review-slide p {
+  font-size: clamp(19px, 2vw, 25px);
+  line-height: 1.5;
 }
 .rental-guide { max-width: 1180px; margin: 0 auto; padding: clamp(28px,5vw,72px) 20px; }
 .guide-intro { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px,5vw,68px); align-items: center; margin-bottom: 48px; }
