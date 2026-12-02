@@ -32,8 +32,7 @@
   align-items: stretch;
   min-width: 0;
   padding: 9px 14px 8px;
-  border: 1px solid #dfe4e0;
-  border-radius: 999px;
+  border-right: 1px solid #dfe4e0;
 }
 
 .availability-card .availability-period-label {
@@ -368,6 +367,8 @@
   }
 
   .availability-card .availability-trip-segment {
+    border-right: 0;
+    border-bottom: 1px solid #e2e6e3;
     padding-inline: 16px;
   }
 
