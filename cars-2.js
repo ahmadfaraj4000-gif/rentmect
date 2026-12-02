@@ -400,10 +400,9 @@
       elements.cars2Grid.innerHTML = '<p class="cars2-empty">No vehicles match these filters and dates. Try changing a filter or rental date.</p>';
     }
     elements.cars2Grid.setAttribute("aria-busy", String(state.checking));
-    const availableCount = visible.filter((vehicle) => state.availability.get(vehicle.id)?.available === true).length;
     setStatus(state.checking ? "Checking live availability…" : state.availabilityError
       ? "Availability has not been checked. Please review the message below."
-      : `${availableCount} available for your dates · ${visible.length} vehicle${visible.length === 1 ? "" : "s"} shown`);
+      : "");
   }
 
   function vehicleCard(vehicle) {

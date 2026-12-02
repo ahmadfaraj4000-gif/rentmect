@@ -409,23 +409,32 @@
 .cars2-price-filter {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 14px;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
   margin-bottom: 24px;
-  color: var(--cars2-copy);
-  font-size: 12px;
+  color: var(--cars2-ink);
+  font-size: 15px;
 }
 
 .cars2-price-filter select {
-  min-height: 42px;
-  padding: 8px 36px 8px 12px;
-  border: 1px solid #cbd2cd;
-  border-radius: 9px;
-  background-color: #fff;
-  color: var(--cars2-ink);
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 46px;
+  min-width: 124px;
+  padding: 8px 44px 8px 18px;
+  border: 1px solid #a6b9ad;
+  border-radius: 999px;
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23123d2a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 16px center / 16px no-repeat;
+  color: #123d2a;
   font: inherit;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
 }
+
+.cars2-price-filter select:hover { border-color: #123d2a; }
+.cars2-price-filter select:focus-visible { outline: 3px solid #187044; outline-offset: 3px; }
 
 .cars2-status {
   margin-top: -8px;

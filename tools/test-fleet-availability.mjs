@@ -11,13 +11,15 @@ function harness() {
     append(child) { this.children.push(child); }, addEventListener(event, callback) { this[event] = callback; } });
   const context = vm.createContext({
     URL, URLSearchParams, Intl, Date, console, AbortController, setTimeout, clearTimeout,
-    window: { location: { href: 'https://rentmect.com/cars-2.html', hostname: 'rentmect.com' }, setTimeout, clearTimeout },
+    window: { addEventListener() {}, location: { href: 'https://rentmect.com/cars-2.html', hostname: 'rentmect.com' }, setTimeout, clearTimeout },
     history: { replaceState() {} },
     document: { addEventListener() {}, createElement: element, getElementById(id) {
       if (!nodes.has(id)) nodes.set(id, element());
       return nodes.get(id);
     } },
   });
+  context.window.history = context.history;
+  vm.runInContext(fs.readFileSync(new URL('../script.js', import.meta.url), 'utf8'), context);
   vm.runInContext(source.replace(/\}\)\(\);\s*$/, `
     globalThis.app = { state, elements, cacheElements, checkAvailability, renderVehicles, vehicleCard,
       setApi(fn) { apiFetch = fn; } };
@@ -52,7 +54,7 @@ test('successful results put bookable cars first while preserving real blocks', 
   assert.ok(html.indexOf('Free car')<html.indexOf('Blocked car'));
   assert.match(html,/>Unavailable</);
   assert.match(html,/View & book/);
-  assert.equal(app.elements.cars2Status.textContent,'1 available for your dates · 2 vehicles shown');
+  assert.equal(app.elements.cars2Status.textContent,'');
 });
 
 test('network errors and incomplete responses stay unverified and provide retry', async () => {
@@ -108,9 +110,9 @@ test('recovery picks a server-based future slot and rechecks without starting ch
     return json(path.endsWith('get_booking_quote')?{valid:true}:availability);
   });
   await app.elements.cars2Error.children[0].click();
-  assert.equal(app.state.trip.pickupTime,'3:00 PM');
-  assert.equal(app.state.trip.returnTime,'3:00 PM');
-  assert.equal(app.state.trip.returnDate,'2099-10-29');
+  assert.equal(app.state.trip.pickupTime,'9:00 AM');
+  assert.equal(app.state.trip.returnTime,'9:00 AM');
+  assert.equal(app.state.trip.returnDate,'2099-10-30');
   assert.equal(app.state.availability.get('free').available,true);
   assert.equal(app.elements.cars2Error.hidden,true);
   assert.ok(paths.every(path=>/get_public_booking_policy|get_booking_quote|get_admin_calendar_fleet_availability/.test(path)));
