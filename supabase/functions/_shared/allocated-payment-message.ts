@@ -11,5 +11,5 @@ export async function allocatedPaymentMessage(client: any, receiptId: string, re
   if (parsed.protocol !== 'https:' || parsed.hostname !== 'checkout.stripe.com') throw new Error('Create the secure Stripe link before sending it.');
   if (Date.now() - new Date(receipt.created_at).getTime() >= 24 * 60 * 60 * 1000) throw new Error('Check the Stripe payment status and renew an expired link before sending.');
   const amount = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(receipt.amount_cents / 100);
-  return {url, amount, text:`Rent Me CT: A payment of ${amount} has been requested for your rental. Pay securely through Stripe: ${url}. Your payment will be applied to the rental, charges, and customer credit as arranged with our team.`};
+  return {url, amount, text:`Rent Me CT: A payment of ${amount} has been requested for your rental. Review your balance: https://login.rentmect.com/?billing=1 — Pay securely through Stripe: ${url}. Your payment will be applied to the rental, charges, and customer credit as arranged with our team.`};
 }

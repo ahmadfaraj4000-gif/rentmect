@@ -483,7 +483,7 @@ async function handleCustomerEmail(req: Request) {
     pickup_time: rental?.pickup_time || "your scheduled time",
     return_date: dateLabel(rental?.return_date),
     return_time: rental?.return_time || "your scheduled time",
-    manage_booking_url: charge || extension ? `${clientPortalUrl}?billing=1` : clientPortalUrl,
+    manage_booking_url: charge || extension || template.template_key === "manual_payment_due" ? `${clientPortalUrl}?billing=1` : clientPortalUrl,
     agreement_signing_url: agreementSigningUrl,
     business_phone: businessPhone,
     business_address: "12 Holmes Circle, Farmington, CT",
@@ -523,7 +523,7 @@ async function handleCustomerEmail(req: Request) {
       to: recipient,
       toName: profile.full_name,
       subject,
-      html: emailShell(statementHtml + (collection ? `<p>${escapeHtml(collection.text)}</p><p><a href="${escapeHtml(collection.url)}">Pay ${escapeHtml(collection.amount)} securely with Stripe</a></p>` : render(sanitizeTemplateHtml(template.html_body), variables)), render(template.preheader, variables)),
+      html: emailShell(statementHtml + (collection ? `<p>${escapeHtml(collection.text)}</p><p><a href="${escapeHtml(collection.url)}">Pay ${escapeHtml(collection.amount)} securely with Stripe</a></p><p><a href="https://login.rentmect.com/?billing=1">Open your client billing portal</a></p>` : render(sanitizeTemplateHtml(template.html_body), variables)), render(template.preheader, variables)),
       text: renderedBody,
       customArgs: { email_type: "admin_customer_manual", customer_id: customerId, rental_id: rentalId, charge_id: chargeId, extension_request_id: extensionRequestId },
     });
@@ -549,7 +549,7 @@ async function handleAgreementEmail(req: Request) {
   const { rentalId } = await req.json();
   if (!rentalId) return json({ error: "Rental is required." }, 400);
   const { data: rental, error } = await adminClient!.from("rentals")
-    .select("id,user_id,pickup_date,return_date,agreement_signed,agreement_signed_at,agreement_snapshot,agreement_signature_name")
+    .select("id,user_id,pickup_date,return_date,agreement_signed,agreement_signed_at,agreement_snapshot,agreement_signature_name,agreement_version")
     .eq("id", rentalId).single();
   if (error || !rental) return json({ error: "Rental not found." }, 404);
   if (!rental.agreement_signed || !rental.agreement_snapshot) return json({ error: "This rental has no saved signed agreement." }, 409);
@@ -557,13 +557,27 @@ async function handleAgreementEmail(req: Request) {
   const recipient = String(profile?.email || "").trim();
   if (profileError || !/^\S+@\S+\.\S+$/.test(recipient)) return json({ error: "No valid customer email is on file. Update the customer profile first." }, 400);
   const copy = agreementCopy({ ...rental, profiles: profile });
-  const bytes = new TextEncoder().encode(copy.html);
+  let bytes = new TextEncoder().encode(copy.html);
+  let attachmentType = "text/html";
+  let filename = copy.filename;
+  if (rental.agreement_version?.startsWith("paper:")) {
+    const doc = await adminClient!.from("rental_documents").select("file_path")
+      .eq("id", rental.agreement_version.slice(6)).eq("rental_id", rental.id).eq("document_type", "agreement").single();
+    if (doc.error || !doc.data) return json({ error: "Signed scan unavailable." }, 409);
+    const scan = await adminClient!.storage.from("rental-documents").download(doc.data.file_path);
+    if (scan.error || !scan.data) return json({ error: "Signed scan could not be read." }, 409);
+    bytes = new Uint8Array(await scan.data.arrayBuffer());
+    attachmentType = scan.data.type;
+    filename = doc.data.file_path.split("/").pop() || "signed-agreement";
+  }
   let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
+  for (let offset = 0; offset < bytes.length; offset += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+  }
   const text = `Hi ${profile!.full_name || "Customer"}, your signed Rent Me CT rental agreement for ${dateLabel(rental.pickup_date)} through ${dateLabel(rental.return_date)} is attached.`;
   const messageId = await sendMail({ to: recipient, toName: profile!.full_name, subject: copy.title,
     html: emailShell(`<p>${escapeHtml(text)}</p>`, "Your signed rental agreement"), text,
-    attachments: [{ content: btoa(binary), type: "text/html", filename: copy.filename, disposition: "attachment" }],
+    attachments: [{ content: btoa(binary), type: attachmentType, filename, disposition: "attachment" }],
     customArgs: { email_type: "signed_agreement", rental_id: rental.id, customer_id: rental.user_id },
   });
   await adminClient!.from("admin_customer_messages").insert({ user_id: rental.user_id, rental_id: rental.id, channel: "email", recipient,
