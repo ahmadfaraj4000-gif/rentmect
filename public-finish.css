@@ -269,7 +269,7 @@
 .rental-guide > p a { text-decoration: underline; }
 .rental-footer { width: 100%; box-sizing: border-box; text-align: left; background: #f4f6f3; color: #25392c; border-top: 1px solid #cbd5ce; padding: 44px 20px 20px; font: inherit; }
 .rental-footer-inner { max-width: 1180px; margin-inline: auto; }
-.rental-footer-groups { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 40px; }
+.rental-footer-groups { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(18px, 3vw, 40px); }
 .rental-footer summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 17px; font-weight: 750; color: #123d2a; cursor: pointer; list-style: none; }
 .rental-footer summary::-webkit-details-marker { display: none; }
 .rental-footer details:not([open]) summary::after { content: "+"; }
@@ -328,11 +328,6 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 @media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) and (min-width: 761px) {
   .site-v2 .site-header:has(nav) { display: flex; }
 }
-.site-v2 .site-header.quick-links-header { display: none; }
-@media (max-width: 760px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
-  .site-v2 .site-header.quick-links-header { display: flex; }
-}
-
 @font-face {
   font-family: "DM Sans";
   src: url("assets/fonts/dm-sans.woff2") format("woff2");
@@ -388,4 +383,25 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   .site-v2 .insurance-card span { font-size: 11px; letter-spacing: 0.04em; }
   .site-v2 .insurance-card .insurance-recommended-badge,
   .site-v2 .cars2-insurance-badge { position: static; align-self: flex-start; margin-bottom: 6px; padding: 4px 5px; font-size: 9px; letter-spacing: 0.025em; }
+}
+
+.quick-links-header, html.site-v2 body > .top-bar { width: 100%; }
+@media (min-width: 761px) {
+  .site-v2 .site-header .mobile-menu-btn { display: none; }
+  .site-v2 .site-header nav { gap: clamp(0px, 0.55vw, 8px); }
+  .site-v2 .site-header nav > a:not(.nav-cta) { padding-inline: clamp(4px, 0.75vw, 12px); }
+}
+@media (max-width: 760px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+  .site-v2 .site-header:has(nav), .site-v2 .site-header { display: flex; }
+  .site-v2 .site-header .mobile-menu-btn { display: grid; }
+}
+
+.rental-credit { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35em; }
+.rental-footer .rental-credit a {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: #45614e; font-size: 14px; font-weight: 700; text-decoration: none;
+}
+.rental-footer .rental-credit a:is(:hover, :focus-visible, :active) { color: #101b14; }
+@media (min-width: 641px) and (max-width: 900px) {
+  .rental-footer-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

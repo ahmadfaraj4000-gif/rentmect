@@ -72,10 +72,6 @@
   text-decoration: none;
 }
 
-.site-v2.home-page .top-bar {
-  padding-right: max(20px, calc((100vw - 1140px) / 2));
-  padding-left: max(20px, calc((100vw - 1140px) / 2));
-}
 
 @media (max-width: 760px) {
   .site-v2 .top-bar, .site-v2.home-page .top-bar {
@@ -101,10 +97,6 @@
   backdrop-filter: blur(18px);
 }
 
-.site-v2.home-page .site-header {
-  padding-right: max(20px, calc((100vw - 1140px) / 2));
-  padding-left: max(20px, calc((100vw - 1140px) / 2));
-}
 
 .site-v2 .logo-wrap {
   position: static;
