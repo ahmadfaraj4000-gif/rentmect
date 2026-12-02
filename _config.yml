@@ -1,0 +1,5 @@
+# Public Pages serves the website. Backend jobs and email templates are deployed separately.
+exclude:
+  - supabase/
+  - node_modules/
+  - vendor/

@@ -13,7 +13,7 @@ const publicV2Pages = [
   'requirements.html',
   'agreement.html',
   'contact.html',
-  'car-rental-farmington-ct.html',
+  'hartford-business-car-rentals.html',
   'bradley-airport-car-rental.html',
   'luxury-car-rental-connecticut.html',
   'weekly-car-rental-ct.html',
