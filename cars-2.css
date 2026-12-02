@@ -1,7 +1,6 @@
 .cars-v2-page {
   --cars2-olive: #123d2a;
   --cars2-olive-dark: #1d5039;
-  --cars2-available: #08763c;
   --cars2-unavailable: #c51626;
   --cars2-soft: #e6f0ea;
   --cars2-line: #d7ddd6;
@@ -655,11 +654,14 @@
   padding: 19px;
 }
 
+.cars2-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .cars2-card-status {
-  position: absolute;
-  z-index: 2;
-  top: 12px;
-  left: 12px;
   display: inline-flex;
   flex: 0 0 auto;
   margin: 1px 0 0;
@@ -676,8 +678,8 @@
 }
 
 .cars2-card-status.available, .cars2-availability.available {
-  background: var(--cars2-available);
-  border-color: var(--cars2-available);
+  background: var(--cars2-olive);
+  border-color: var(--cars2-olive);
   color: white;
 }
 
@@ -1434,8 +1436,20 @@ body.cars2-modal-open {
   }
 
   .cars2-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
+  .cars2-card-body { padding: 12px; }
+  .cars2-card-header { align-items: baseline; gap: 4px; }
+  .cars2-card-header .cars2-card-status { margin: 0; padding: 3px 5px; line-height: 1.15; }
+  .cars2-card-body h2 { font-size: clamp(16px, 4vw, 21px); overflow-wrap: anywhere; }
+  .cars2-card-meta { font-size: 12px; }
+  .cars2-card-body ul { margin-block: 10px; padding-left: 14px; font-size: 12px; line-height: 1.45; }
+  .cars2-card-price { flex-wrap: wrap; column-gap: 4px; margin-bottom: 10px; padding-top: 9px; }
+  .cars2-card-price strong { font-size: 21px; }
+  .cars2-card-price span { font-size: 12px; }
+  .cars2-card-button { min-height: 44px; }
+
 
   .cars2-gallery {
     grid-template-columns: 1fr;
