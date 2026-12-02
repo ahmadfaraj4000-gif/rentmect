@@ -1474,7 +1474,13 @@ body.cars2-modal-open {
   }
 
   .cars2-feature-list {
-    grid-template-columns: 1fr;
+    gap: 6px 12px;
+  }
+
+  .cars2-feature-list span {
+    padding-left: 25px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
   }
 }
 
