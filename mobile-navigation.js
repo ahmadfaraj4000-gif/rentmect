@@ -8,6 +8,7 @@ function setupMobileNavigation() {
   if (source) {
     for (const link of source.querySelectorAll("a")) nav.append(link.cloneNode(true));
   }
+  nav.querySelector(".nav-cta")?.classList.add("menu-primary");
   nav.setAttribute("aria-label", "Main navigation");
   const currentPage = location.pathname.split("/").pop() || "index.html";
   nav.querySelectorAll("a:not(.nav-cta)").forEach((link) => {
@@ -23,7 +24,7 @@ function setupMobileNavigation() {
   const toolbar = dialog.querySelector(".menu-toolbar");
   const close = toolbar.querySelector("button");
   toolbar.prepend(header.querySelector(".logo-wrap").cloneNode(true));
-  const socials = document.querySelector(".top-bar .rental-social, .phone-banner .rental-social");
+  const socials = document.querySelector(".site-header .rental-social");
   if (socials) dialog.querySelector(".menu-scroll").append(socials.cloneNode(true));
   document.body.append(dialog);
   trigger.setAttribute("aria-controls", dialog.id);
@@ -44,6 +45,10 @@ function setupMobileNavigation() {
   }
   trigger.addEventListener("click", event => {
     dialog.classList.toggle("pointer-open", event.detail > 0);
+    const rect = trigger.getBoundingClientRect();
+    close.style.left = (rect.left + rect.width / 2) + "px";
+    close.style.top = (rect.top + rect.height / 2) + "px";
+    toolbar.style.height = header.getBoundingClientRect().bottom + "px";
     savedScrollY = window.scrollY;
     dialog.querySelector(".menu-links").append(nav);
     document.documentElement.classList.add("menu-visible");
