@@ -5,10 +5,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(170px, 0.54fr);
   align-items: stretch;
-  gap: 0;
+  gap: 5px;
   padding: 6px;
   border: 1px solid #cfd7d1;
-  border-radius: 14px;
+  border-radius: 999px;
   background: #fff;
   box-shadow: 0 8px 24px rgba(22, 42, 29, 0.06);
   overflow: visible;
@@ -27,7 +27,7 @@
 .availability-card .availability-trip-segment {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(150px, 1.15fr) minmax(145px, 0.85fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   grid-template-rows: auto minmax(36px, 1fr);
   align-items: stretch;
   min-width: 0;
@@ -61,8 +61,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  padding: 2px 26px 2px 0;
-  border-radius: 9px;
+  padding: 2px 22px 2px 6px;
+  border-radius: 999px;
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -121,8 +121,8 @@
   display: flex;
   align-items: center;
   padding: 2px 0 2px 16px;
-  border-left: 1px solid #edf0ee;
-  border-radius: 9px;
+  border: 0;
+  border-radius: 999px;
   cursor: pointer;
 }
 
@@ -166,9 +166,11 @@
   align-self: stretch;
   height: auto;
   min-height: 58px;
-  margin-left: 6px;
-  border-radius: 10px;
+  margin-left: 0;
+  border-radius: 999px;
 }
+
+.site-v2 .availability-card { border-radius: 999px; }
 
 @media (min-width: 901px) {
   .hero .availability-card {
@@ -204,7 +206,7 @@
   width: min(720px, 100%);
   padding: 16px;
   border: 1px solid #d9dedb;
-  border-radius: 18px;
+  border-radius: 26px;
   background: #fff;
   color: #151816;
   box-shadow: 0 24px 65px rgba(21, 31, 24, 0.2);
@@ -245,7 +247,7 @@
   min-height: 40px;
   padding: 8px 12px;
   border: 1px solid #d7ddd8;
-  border-radius: 9px;
+  border-radius: 999px;
   background: #fff;
   color: #172019;
   font: inherit;
@@ -300,7 +302,7 @@
   position: relative;
   z-index: 1;
   border: 0;
-  border-radius: 9px;
+  border-radius: 999px;
   background: transparent;
   color: #202722;
   font: inherit;
@@ -321,7 +323,7 @@
 
 .booking-calendar-day.range-start,
 .booking-calendar-day.range-end {
-  border-radius: 9px;
+  border-radius: 999px;
   background: #123d2a;
   color: #fff;
 }
@@ -358,13 +360,16 @@
 }
 
 @media (max-width: 900px) {
+  .site-v2 .availability-card { border-radius: 32px; }
   .availability-card .availability-range-form {
     grid-template-columns: 1fr;
+    border-radius: 26px;
   }
 
   .availability-card .availability-trip-segment {
     border-right: 0;
     border-bottom: 1px solid #e2e6e3;
+    padding-inline: 16px;
   }
 
   .availability-card .availability-range-form > .availability-submit {
@@ -404,14 +409,14 @@
     width: 100%;
     margin-top: 22px;
     padding: 8px;
-    border-radius: 14px;
+    border-radius: 30px;
     box-shadow: 0 14px 36px rgba(5, 20, 12, 0.18);
   }
 
   .availability-card .availability-range-form {
     padding: 0;
     border: 0;
-    border-radius: 10px;
+    border-radius: 24px;
     box-shadow: none;
   }
 
@@ -564,7 +569,7 @@
   .booking-calendar-actions button {
     min-height: 48px;
     padding: 10px 18px;
-    border-radius: 10px;
+    border-radius: 999px;
     font-size: 14px;
   }
 
