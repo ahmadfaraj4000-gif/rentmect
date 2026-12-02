@@ -405,3 +405,6 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 @media (min-width: 641px) and (max-width: 900px) {
   .rental-footer-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Inherited by both persistent and hover-only text decorations. */
+.site-v2 { text-underline-offset: max(4px, 0.24em); text-decoration-skip-ink: auto; }
