@@ -142,7 +142,6 @@
     if (!main) return;
     main.innerHTML = `
       <section class="section" style="max-width: 760px; margin: 48px auto; text-align: center;">
-        <p class="eyebrow">Live availability</p>
         <h1>We could not load the vehicles.</h1>
         <p>Please refresh this page. If it still does not load, call or text <a href="tel:+18605586031">860-558-6031</a>.</p>
         <p><button class="btn-primary" type="button" onclick="window.location.reload()">Refresh vehicles</button></p>

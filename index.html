@@ -172,8 +172,8 @@
 }
 </script>
   <script src="mobile-navigation.js?v=20261201" defer></script>
-  <link rel="stylesheet" href="public-finish.css?v=20261201-credit">
-  <script src="public-preferences.js?v=20261201" defer></script>
+  <link rel="stylesheet" href="public-finish.css?v=20261201-fleet">
+  <script src="public-preferences.js?v=20261201-fleet" defer></script>
 </head>
 
 <body class="site-v2 home-page">
@@ -203,7 +203,6 @@
     <div class="promo-modal-backdrop" data-promo-close></div>
     <div class="promo-modal-panel">
       <button class="promo-modal-close" type="button" data-promo-close aria-label="Close promotion">×</button>
-      <p class="promo-kicker" data-promo-kicker>Weekend Special</p>
       <p class="promo-discount"><strong data-promo-offer>15%</strong> <span data-promo-offer-suffix>off</span></p>
       <h2 id="weekendPromoTitle" data-promo-popup-title>Your weekend ride just got better.</h2>
       <p class="promo-copy" data-promo-popup-body>Book before midnight Monday and use this discount code at checkout.</p>
@@ -225,7 +224,6 @@
     <section class="hero">
       <div class="hero-overlay"></div>
       <div class="hero-content">
-        <p class="script-text">LIV TO DRIVE</p>
         <h1>Luxury &amp; Reliable Car Rentals<br>Hartford, Ct</h1>
 
         <section class="availability-card" aria-label="Check availability">
@@ -265,47 +263,43 @@
 
     <section class="section vehicles-preview">
       <div class="section-heading">
-        <p class="eyebrow">Our Fleet</p>
         <h2>Featured Cars in Our Fleet</h2>
       </div>
 
-<div class="vehicle-grid">
-  <article class="vehicle-card featured-price-card" data-vehicle-id="782ca0a3-e98b-472c-a409-9f86278bf84c">
-    <div class="vehicle-image placeholder suv" role="img" aria-label="Audi A8L luxury sedan available near Hartford, Connecticut"></div>
-      <div class="vehicle-body">
-        <h3>Audi A8L</h3>
-        <p>Luxury Sedan • Executive Comfort</p>
-        <strong class="featured-rental-price" data-days="4">Check current rates</strong>
+      <div class="vehicle-grid">
+        <article class="vehicle-card featured-price-card" data-vehicle-id="782ca0a3-e98b-472c-a409-9f86278bf84c">
+          <img class="featured-car-photo" src="assets/Audi-A8L-YPS.webp" alt="Audi A8L" loading="lazy">
+          <div class="vehicle-body">
+            <h3>Audi A8L</h3>
+            <p>Full-size luxury sedan</p>
+            <div class="featured-rate"><strong class="featured-rental-price" data-days="4">Check current rates</strong></div>
+          </div>
+        </article>
+        <article class="vehicle-card featured-price-card" data-vehicle-id="0c6c47a0-cf6c-48e3-bef3-ec59464084d7">
+          <img class="featured-car-photo" src="assets/Benz-CLS-AMG-550-224.webp" alt="Mercedes-Benz CLS 550" loading="lazy">
+          <div class="vehicle-body">
+            <h3>Mercedes-Benz CLS 550</h3>
+            <p>Sport luxury sedan</p>
+            <div class="featured-rate"><strong class="featured-rental-price" data-days="4">Check current rates</strong></div>
+          </div>
+        </article>
+        <article class="vehicle-card featured-price-card" data-vehicle-id="e7df807f-2ee2-4867-ba4d-a571489b871c">
+          <img class="featured-car-photo" src="assets/BMW-330I-157.webp" alt="BMW 330i" loading="lazy">
+          <div class="vehicle-body">
+            <h3>BMW 330i</h3>
+            <p>Compact sport sedan</p>
+            <div class="featured-rate"><strong class="featured-rental-price" data-days="4">Check current rates</strong></div>
+          </div>
+        </article>
+        <article class="vehicle-card featured-price-card" data-vehicle-id="9c321d8f-534e-4587-b606-3d01f7574406">
+          <img class="featured-car-photo" src="assets/Audi-Q3-100.webp" alt="Audi Q3" loading="lazy">
+          <div class="vehicle-body">
+            <h3>Audi Q3</h3>
+            <p>Compact luxury SUV</p>
+            <div class="featured-rate"><strong class="featured-rental-price" data-days="4">Check current rates</strong></div>
+          </div>
+        </article>
       </div>
-    </article>
-
-    <article class="vehicle-card featured-price-card" data-vehicle-id="0c6c47a0-cf6c-48e3-bef3-ec59464084d7">
-      <div class="vehicle-image placeholder luxury" role="img" aria-label="Mercedes-Benz CLS AMG 550 luxury rental near Hartford, Connecticut"></div>
-      <div class="vehicle-body">
-        <h3>Benz CLS AMG 550</h3>
-        <p>Performance Luxury • Sport Executive</p>
-        <strong class="featured-rental-price" data-days="4">Check current rates</strong>
-      </div>
-    </article>
-
-    <article class="vehicle-card featured-price-card" data-vehicle-id="e7df807f-2ee2-4867-ba4d-a571489b871c">
-      <div class="vehicle-image placeholder sedan" role="img" aria-label="BMW 330I sedan rental serving Hartford, Connecticut"></div>
-      <div class="vehicle-body">
-        <h3>BMW 330I</h3>
-        <p>Luxury Sedan • Clean and Modern</p>
-        <strong class="featured-rental-price" data-days="4">Check current rates</strong>
-      </div>
-    </article>
-
-    <article class="vehicle-card featured-price-card" data-vehicle-id="9c321d8f-534e-4587-b606-3d01f7574406">
-      <div class="vehicle-image placeholder q3" role="img" aria-label="Audi Q3 number 100 luxury compact SUV rental near Hartford, Connecticut"></div>
-      <div class="vehicle-body">
-        <h3>Audi Q3 #100</h3>
-        <p>Luxury Compact SUV • Quattro AWD</p>
-        <strong class="featured-rental-price" data-days="4">Check current rates</strong>
-      </div>
-    </article>
-  </div>
 
       <div class="center">
         <a href="cars-2.html" class="btn-primary">See All Rentals</a>
@@ -315,7 +309,6 @@
     <section class="section dark-section">
       <div class="split">
         <div>
-          <p class="eyebrow red">Why Rent Me CT</p>
           <h2>Hartford-area car rentals built for convenience.</h2>
           <p>
             We serve Hartford, West Hartford, New Britain, Bradley International Airport
@@ -348,7 +341,6 @@
 
    <section class="section insurance-section">
   <div class="section-heading compact-heading">
-    <p class="eyebrow">Rental Insurance Options</p>
     <h2>Every Renter Must Be Insured</h2>
     <p>
       Valid coverage is required before pickup. If you use personal auto insurance, upload your declarations page showing the policyholder, effective dates, and coverage. For third-party coverage, see the options below.
@@ -397,7 +389,6 @@
 
     <section class="section reviews-section">
       <div class="section-heading">
-        <p class="eyebrow">Reviews</p>
         <h2>What People Say About Us</h2>
       </div>
 
@@ -456,7 +447,6 @@
 
     <section class="section" aria-labelledby="hartfordRentalFaqs">
       <div class="section-heading compact-heading">
-        <p class="eyebrow">Hartford Car Rental FAQs</p>
         <h2 id="hartfordRentalFaqs">Renting a car near Hartford, CT</h2>
       </div>
       <div class="seo-faq-grid">
@@ -532,7 +522,7 @@
     </div>
   </footer>
 
-  <script src="script.js?v=20261201-insurance"></script>
+  <script src="script.js?v=20261201-fleet"></script>
 
 
 </body>

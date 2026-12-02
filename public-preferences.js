@@ -101,7 +101,6 @@ function initializeRentmectPrivacyChoices() {
     <section class="privacy-modal-panel" role="dialog" aria-modal="true" aria-labelledby="rentmectConsentTitle" tabindex="-1">
       <div class="privacy-modal-header">
         <div>
-          <p class="eyebrow">Privacy controls</p>
           <h2 id="rentmectConsentTitle">Manage cookie and storage preferences</h2>
         </div>
         <button type="button" class="privacy-modal-close" data-consent-close aria-label="Close privacy preferences">×</button>

@@ -292,3 +292,27 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   .rental-footer a { display: inline-flex; align-items: center; min-height: 44px; }
   .rental-footer-closing { margin-top: 16px; }
 }
+
+.site-v2 .featured-price-card { display: flex; flex-direction: column; }
+.featured-car-photo { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.site-v2 .featured-price-card .vehicle-body { display: flex; flex-direction: column; flex: 1; padding: 18px 20px; text-align: left; }
+.site-v2 .featured-price-card h3 { margin: 0; font-size: clamp(19px, 2vw, 24px); line-height: 1.2; }
+.site-v2 .featured-price-card p { margin: 6px 0 18px; font-size: 15px; line-height: 1.4; }
+.featured-rate { margin-top: auto; padding-top: 12px; border-top: 1px solid #d4ddd6; }
+.site-v2 .featured-rental-price { font-size: 15px; font-weight: 700; }
+@media (min-width: 761px) {
+  .site-v2 .site-header:has(nav) { display: grid; grid-template-columns: minmax(0,1fr); }
+  .site-v2 .site-header:has(nav) > .logo-wrap, .site-v2 .site-header nav { grid-area: 1 / 1; }
+  .site-v2 .site-header:has(nav) > .logo-wrap { justify-self: start; }
+  .site-v2 .site-header nav { position: relative; width: 100%; justify-content: center; padding-inline: 116px; }
+  .site-v2 .site-header nav > .nav-cta { position: absolute; right: 0; }
+}
+.site-v2 .site-header nav > a:not(.nav-cta):hover,
+.site-v2 .menu-links nav > a:hover { color: #187044 !important; background: transparent; text-decoration: none; transition: none; }
+@media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) and (min-width: 761px) {
+  .site-v2 .site-header:has(nav) { display: flex; }
+}
+.site-v2 .site-header.quick-links-header { display: none; }
+@media (max-width: 760px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+  .site-v2 .site-header.quick-links-header { display: flex; }
+}
