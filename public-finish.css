@@ -333,12 +333,25 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   .site-v2 .site-header.quick-links-header { display: flex; }
 }
 
-@font-face {font-family:Instrument Sans;src:url(assets/fonts/instrument-sans.woff2);font-weight:400 700;font-display:swap}
-@font-face {font-family:"Source Sans 3";src:url(assets/fonts/source-sans-3.woff2);font-weight:200 900;font-display:swap}
-.site-v2 {--display:"Instrument Sans",Arial,sans-serif;--body:"Source Sans 3",Arial,sans-serif}
-.site-v2,.site-v2 body,.site-v2 :is(input,select,textarea,.privacy-banner,.privacy-modal) {font-family:var(--body)}
-.site-v2 :is(h1,h2,h3,h4,button,.button,.btn-primary,.btn-light,.nav-cta),.site-v2 .site-header nav,.site-v2 .cars2-card-price strong {font-family:var(--display)}
-.site-v2 .hero h1,.site-v2 .page-hero h1,.site-v2 .section-heading h2,.site-v2 .cars2-card-body h2,.site-v2 .featured-price-card h3 {font-weight:600;letter-spacing: 0.01em;line-height:1.12}
+@font-face {
+  font-family: "DM Sans";
+  src: url("assets/fonts/dm-sans.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+}
+.site-v2 {
+  --body: "DM Sans", Arial, sans-serif;
+  --display: var(--body);
+  font-family: var(--body);
+  word-spacing: 0.04em;
+}
+.site-v2 body,
+.site-v2 :is(h1,h2,h3,h4,h5,h6,button,input,select,textarea,nav,.button,.btn-primary,.btn-light,.privacy-banner,.privacy-modal) {
+  font-family: var(--body);
+}
+.site-v2 :is(button,input,select,textarea) { letter-spacing: inherit; word-spacing: inherit; }
+.site-v2 .hero h1,.site-v2 .page-hero h1,.site-v2 .section-heading h2,.site-v2 .cars2-card-body h2,.site-v2 .featured-price-card h3 {font-weight:750;letter-spacing: 0.012em;line-height:1.12}
 .site-v2 .site-header nav {font-size:13px;font-weight:550}
 .site-v2 :is(.btn-primary,.btn-light,.nav-cta,.cars2-card-button) {font-weight:600}
 
