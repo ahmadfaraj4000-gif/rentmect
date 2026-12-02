@@ -50,6 +50,9 @@ type RequestBody = {
   customerId?: string;
   paymentReceiptId?: string;
   smsTemplateId?: string;
+  customBody?: string;
+  preview?: boolean;
+  previewTemplateId?: string;
   chargeId?: string;
   extensionRequestId?: string;
 };
@@ -100,12 +103,12 @@ function returnReminderBody(reminder: ReminderRow) {
   const returnPolicy =
     "Please return the vehicle by the agreed time or contact Rent Me CT to request an extension. Extensions and additional charges require explicit approval.";
   if (reminder.reminder_type === "return_overdue_3h_sms") {
-    return `${greeting}Rent Me CT: ${vehicle} is past its scheduled return (${formatReturnDate(reminder.return_date, reminder.return_time)}). No automatic late charge has been created. Call ${rentmectPhone} immediately; additional recovery charges may apply. Reply STOP to unsubscribe or HELP for help.`;
+    return `${greeting}Rent Me CT: ${vehicle} is past its scheduled return (${formatReturnDate(reminder.return_date, reminder.return_time)}). Review your rental: ${clientPortalUrl}. Call ${rentmectPhone} immediately; additional recovery charges may apply. Reply STOP to unsubscribe or HELP for help.`;
   }
   const timing = reminder.reminder_type === "return_due_3h_sms"
     ? "Final return reminder:"
-    : "Day-before return reminder:";
-  return `${greeting}Rent Me CT: ${timing} ${vehicle} is due ${formatReturnDate(reminder.return_date, reminder.return_time)}. ${returnPolicy} Call ${rentmectPhone} before the due time if you need help. Reply STOP to unsubscribe or HELP for help.`;
+    : reminder.reminder_type === "manual_return_due_sms" ? "Return reminder:" : "Day-before return reminder:";
+  return `${greeting}Rent Me CT: ${timing} ${vehicle} is due ${formatReturnDate(reminder.return_date, reminder.return_time)}. ${returnPolicy} Manage your rental: ${clientPortalUrl}. Call ${rentmectPhone} before the due time if you need help. Reply STOP to unsubscribe or HELP for help.`;
 }
 
 function paidRentalAdminAlertBody(alert: AdminAlertRow) {
@@ -138,7 +141,7 @@ async function sendTwilioSms(to: string, body: string) {
   const payload = await response.json();
 
   if (!response.ok) {
-    throw new Error(payload?.message || `Twilio rejected SMS with ${response.status}.`);
+    throw Object.assign(new Error(Number(payload?.code) === 21610 ? "Customer opted out. They must reply START before resuming rental texts." : payload?.message || `Twilio rejected SMS with ${response.status}.`), { providerCode:Number(payload?.code) });
   }
 
   return payload.sid as string;
@@ -187,7 +190,7 @@ function readableDate(value: unknown) {
   }).format(date);
 }
 
-async function manualTemplateMessage(customerId: string, smsTemplateId: string, rentalId: string, chargeId: string, extensionRequestId: string, createdBy: string, paymentReceiptId = "") {
+async function manualTemplateMessage(customerId: string, smsTemplateId: string, rentalId: string, chargeId: string, extensionRequestId: string, createdBy: string, paymentReceiptId = "", customBody = "", preview = false) {
   const [{ data: profile, error: profileError }, { data: template, error: templateError }] = await Promise.all([
     adminClient.from("profiles").select("id,full_name,phone,phone_verified,sms_transactional_opt_in").eq("id", customerId).single(),
     adminClient.from("sms_templates").select("*").eq("id", smsTemplateId).eq("category", "manual").eq("enabled", true).single(),
@@ -198,9 +201,11 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
   if (!profile.phone_verified) throw new Error("Customer needs a verified phone number before SMS can be sent.");
   if (!profile.sms_transactional_opt_in) throw new Error("Customer has not opted in to transactional SMS.");
 
+  const custom = template.template_key === "manual_custom_contact";
+  if (custom && (!rentalId || !customBody.trim() || customBody.length > 600)) throw new Error("Choose a rental and enter 1 to 600 characters.");
   let rental: Record<string, unknown> | null = null;
   if (rentalId) {
-    const result = await adminClient.from("rentals").select("id,user_id,pickup_date,pickup_time,return_date,return_time,vehicles(name)").eq("id", rentalId).eq("user_id", customerId).single();
+    const result = await adminClient.from("rentals").select("*,vehicles(name)").eq("id", rentalId).eq("user_id", customerId).single();
     if (result.error) throw new Error("The selected rental does not belong to this customer.");
     rental = result.data;
   }
@@ -235,12 +240,13 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
   const vehicleRelation = rental?.vehicles;
   const vehicle = Array.isArray(vehicleRelation) ? vehicleRelation[0] : vehicleRelation as Record<string, unknown> | null;
   const variables = {
+    custom_body: customBody.trim(), booking_number: rental?.merchant_reservation_number || rental?.reservation_number || rental?.booking_number || rental?.confirmation_code || rentalId.slice(0,6).toUpperCase(),
     customer_name: profile.full_name || "Customer",
     customer_first_name: String(profile.full_name || "Customer").trim().split(/\s+/)[0],
     vehicle_name: extensionVehicleName || vehicle?.name || "your rental vehicle",
     pickup_date: readableDate(rental?.pickup_date), pickup_time: rental?.pickup_time || "your scheduled time",
     return_date: readableDate(rental?.return_date), return_time: rental?.return_time || "your scheduled time",
-    manage_booking_url: charge || extension ? `${clientPortalUrl}?billing=1` : clientPortalUrl, business_phone: rentmectPhone,
+    manage_booking_url: charge || extension || template.template_key === "manual_payment_due" ? `${clientPortalUrl}?billing=1` : clientPortalUrl, business_phone: rentmectPhone,
     charge_name: charge?.name || "additional rental charge",
     charge_description: charge?.description || "Please contact Rent Me CT with any questions.",
     charge_total: charge?.total_amount == null ? "$0.00" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(charge.total_amount)),
@@ -252,6 +258,10 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
   };
   const collection = await allocatedPaymentMessage(adminClient, paymentReceiptId, rentalId, customerId);
   const renderedBody = compliantCustomerSmsBody(collection?.text || renderSms(template.body, variables));
+  if (preview) return {text:renderedBody};
+  const latest = await adminClient.from("profiles").select("phone,phone_verified,sms_transactional_opt_in").eq("id",customerId).single();
+  if (latest.error || latest.data?.phone !== profile.phone || !latest.data.phone_verified || !latest.data.sms_transactional_opt_in)
+    throw new Error("The phone number or SMS permission changed. Reopen Contact.");
   try {
     const sid = await sendTwilioSms(profile.phone, renderedBody);
     await adminClient.from("admin_customer_messages").insert({
@@ -260,8 +270,28 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
       created_by: createdBy, sent_at: new Date().toISOString(),
     });
     await adminClient.rpc("record_admin_audit_event", { p_action: "customer.sms.sent", p_entity_type: "profile", p_entity_id: customerId, p_metadata: { template_id: smsTemplateId, rental_id: rentalId || null, extension_request_id: extensionRequestId || null } });
-    return { customerId, rentalId: rentalId || null, sid };
+    let status = "accepted";
+    for (const wait of [1000,2000,2500]) {
+      await new Promise(resolve => setTimeout(resolve,wait));
+      let detail;
+      try {
+        const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${twilioAccountSid}/Messages/${sid}.json`, {
+          headers:{Authorization:`Basic ${btoa(twilioAccountSid+":"+twilioAuthToken)}`}, signal:AbortSignal.timeout(2500),
+        });
+        if (!response.ok) break;
+        detail = await response.json();
+      } catch { break; }
+      if (detail.status === "delivered") { status="delivered"; break; }
+      if (["failed","undelivered"].includes(detail.status)) {
+        if (Number(detail.error_code) === 21610) await adminClient.rpc("record_twilio_contact_opt_out",{p_customer_id:customerId,p_phone:profile.phone});
+        const reason = detail.error_message || `Carrier could not deliver the text (Twilio ${detail.error_code || detail.status}).`;
+        await adminClient.from("admin_customer_messages").update({status:"failed",last_error:reason}).eq("provider_message_id",sid);
+        return {customerId,sid,status:"failed",error:reason};
+      }
+    }
+    return { customerId, rentalId: rentalId || null, sid, status };
   } catch (error) {
+    if ((error as {providerCode?:number})?.providerCode === 21610) await adminClient.rpc("record_twilio_contact_opt_out",{p_customer_id:customerId,p_phone:profile.phone});
     await adminClient.from("admin_customer_messages").insert({
       user_id: customerId, rental_id: rentalId || null, channel: "sms", sms_template_id: smsTemplateId,
       recipient: profile.phone, rendered_body: renderedBody, status: "failed", last_error: errorMessage(error), created_by: createdBy,
@@ -467,10 +497,14 @@ Deno.serve(async (request) => {
   }
 
   try {
-    if (body.customerId || body.smsTemplateId) {
+    if (body.preview === true) body.smsTemplateId = body.previewTemplateId;
+    if (body.customerId || body.smsTemplateId || body.preview) {
       if (!adminId) return json({ error: "Manual customer messages require an admin login." }, 403);
       if (!body.customerId || !body.smsTemplateId) return json({ error: "Customer and SMS template are required." }, 400);
-      return json({ sent: 1, manual: await manualTemplateMessage(body.customerId, body.smsTemplateId, body.rentalId || "", body.chargeId || "", body.extensionRequestId || "", adminId, body.paymentReceiptId || "") });
+      const caller = createClient(supabaseUrl,serviceRoleKey,{global:{headers:{Authorization:request.headers.get("authorization")!}},auth:{persistSession:false}});
+      const permission = await caller.rpc("rentmect_has_permission",{p_permission_key:"communications.send"});
+      if (permission.error || !permission.data) return json({error:"Communication permission required."},403);
+      return json({ sent: body.preview ? 0 : 1, manual: await manualTemplateMessage(body.customerId, body.smsTemplateId, body.rentalId || "", body.chargeId || "", body.extensionRequestId || "", adminId, body.paymentReceiptId || "", body.customBody || "", body.preview === true) });
     }
     if (body.rentalId) {
       if (!adminRequest) return json({ error: "Manual reminders require an admin login." }, 403);
@@ -487,13 +521,17 @@ Deno.serve(async (request) => {
 
     const results = await Promise.all((reminders as ReminderRow[] || []).map(async (reminder) => {
       try {
-        const { data: currentConsent, error: consentError } = await adminClient
-          .from("profiles")
-          .select("sms_transactional_opt_in")
-          .eq("id", reminder.user_id)
-          .single();
-        if (consentError || !currentConsent?.sms_transactional_opt_in) {
-          throw new Error("Customer transactional SMS consent is not active.");
+        const { data: current, error: eligibilityError } = await adminClient
+          .from("due_return_sms_candidates")
+          .select("customer_phone,return_date,return_time")
+          .eq("rental_id", reminder.rental_id)
+          .eq("user_id", reminder.user_id)
+          .eq("reminder_type", reminder.reminder_type)
+          .maybeSingle();
+        if (eligibilityError) throw eligibilityError;
+        if (!current || current.customer_phone !== reminder.customer_phone ||
+            current.return_date !== reminder.return_date || current.return_time !== reminder.return_time) {
+          throw new Error("Return schedule, verified phone, or SMS consent changed before delivery.");
         }
         const sid = await sendTwilioSms(reminder.customer_phone, returnReminderBody(reminder));
         await adminClient

@@ -20,6 +20,7 @@ type ManualBookingPayload = {
   customerFullName?: string;
   customerDateOfBirth?: string;
   customerPhone?: string;
+  smsConsent?: boolean;
   driverInfo?: {
     licenseNumber?: string;
     licenseState?: string;
@@ -180,8 +181,8 @@ async function textOnboardingLink(params: { phone?: string; fullName?: string; a
   const values = new URLSearchParams({
     To: phone,
     Body: params.customerPath === "returning"
-      ? `Hi ${firstName}, Rent Me CT selected your vehicle and dates. Enter your account email; saved phone, Identity, and license checks will be reused. Finish here: ${params.actionLink}`
-      : `Hi ${firstName}, Rent Me CT selected your vehicle and dates. Enter your booking email, then complete the guided verification, documents, agreement, and payment: ${params.actionLink}`,
+      ? `Hi ${firstName}, Rent Me CT selected your vehicle and dates. Enter your account email; saved phone, Identity, and license checks will be reused. Finish here: ${params.actionLink} Reply STOP to unsubscribe or HELP for help.`
+      : `Hi ${firstName}, Rent Me CT selected your vehicle and dates. Enter your booking email, then complete the guided verification, documents, agreement, and payment: ${params.actionLink} Reply STOP to unsubscribe or HELP for help.`,
   });
   if (twilioMessagingServiceSid) values.set("MessagingServiceSid", twilioMessagingServiceSid);
   else values.set("From", twilioPhoneNumber);
@@ -294,7 +295,14 @@ async function deliverOnboardingLink(
         await emailOnboardingLink({ email: link.email, fullName: link.profile?.full_name, actionLink: link.actionLink, customerPath: link.customerPath });
         details.push({ channel: "email", status: "accepted" });
       } else {
-        const textResult = await textOnboardingLink({ phone: link.profile?.phone, fullName: link.profile?.full_name, actionLink: link.actionLink, customerPath: link.customerPath });
+        const { data: consent, error } = await adminClient!.from("profiles")
+          .select("phone,phone_verified,sms_transactional_opt_in")
+          .eq("id", link.rental.user_id).single();
+        if (error) throw error;
+        if (!consent?.phone_verified || !consent.sms_transactional_opt_in || consent.phone !== link.profile?.phone) {
+          throw new Error("Checklist texts require a verified phone and active rental SMS consent.");
+        }
+        const textResult = await textOnboardingLink({ phone: consent.phone, fullName: link.profile?.full_name, actionLink: link.actionLink, customerPath: link.customerPath });
         details.push({ channel: "text", ...textResult });
       }
       sent.push(channel);
@@ -495,7 +503,9 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: `Bearer ${jwt}` } },
       auth: { autoRefreshToken: false, persistSession: false },
     });
-    const { data: rental, error: rentalError } = await callerClient.rpc("admin_create_manual_rental", {
+    const { data: rental, error: rentalError } = await callerClient.rpc("admin_book_with_contact", {
+      p_phone: payload.customerMode === "new" ? normalizeUSPhone(payload.customer?.phone) : normalizeUSPhone(payload.customerPhone),
+      p_opt_in: payload.smsConsent === true,
       p_customer_id: customerId,
       p_vehicle_id: payload.vehicleId,
       p_pickup_date: payload.pickupDate,
