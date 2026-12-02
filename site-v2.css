@@ -1471,3 +1471,6 @@
     overflow-x: auto;
   }
 }
+
+.mobile-navigation .menu-close { appearance: none; border: 0; box-shadow: none; background: transparent; -webkit-tap-highlight-color: transparent; }
+.mobile-navigation.pointer-open .menu-close:focus { outline: none; }
