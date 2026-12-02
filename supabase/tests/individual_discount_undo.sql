@@ -35,5 +35,18 @@ do $$ declare rid uuid; original uuid; mistaken uuid; newer uuid; k uuid:=gen_ra
   perform admin_apply_manual_rental_discount(rid,'fixed',293,'Second concurrent correction',second_key,auth.uid());
   raise exception 'Expected stale reversal rejection';
  exception when others then assert sqlerrm like 'Discount details changed%'; end;
+ -- Historical rate edits sometimes saved only the new discount in their snapshot.
+ perform set_config('session_replication_role','replica',true);
+ update rental_amendments set created_at=case id when original then '2026-08-01'::timestamptz
+   when mistaken then '2026-08-03'::timestamptz when newer then '2026-08-04'::timestamptz
+   else '2026-08-05'::timestamptz end where rental_id=rid;
+ insert into rental_amendments
+   select (jsonb_populate_record(null::rental_amendments,to_jsonb(m)||jsonb_build_object(
+     'id',gen_random_uuid(),'idempotency_key',gen_random_uuid(),'created_at','2026-08-02',
+     'old_values','{}'::jsonb,'new_values',jsonb_build_object('manual_discount_amount',263.99)))).*
+   from rental_amendments m where m.id=original;
+ perform set_config('session_replication_role','origin',true);
+ assert (select count(*)=2 and sum(amount)=293.99 from admin_current_discount_entries(rid));
+ assert (select amount=263.99 from admin_current_discount_entries(rid) where adjusted_balance);
 end $$;
 rollback;

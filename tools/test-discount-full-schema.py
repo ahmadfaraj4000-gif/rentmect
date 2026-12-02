@@ -54,6 +54,7 @@ with tempfile.TemporaryDirectory(prefix='rentme-discount-schema-') as temp:
             run('psql', *args, '-f', ROOT / file, stdout=subprocess.DEVNULL)
         run('psql', *args, '-f', ROOT / 'supabase/migrations/20261115018000_desired_discount_balance.sql', stdout=subprocess.DEVNULL)
         run('psql', *args, '-f', ROOT / 'supabase/migrations/20261202010000_individual_discount_undo.sql', stdout=subprocess.DEVNULL)
+        run('psql', *args, '-f', ROOT / 'supabase/migrations/20261202011000_repriced_discount_history.sql', stdout=subprocess.DEVNULL)
         # Configuration rows are part of the disposable fixture, never copied from customers.
         run('psql', *args, input="""begin; set local session_replication_role='replica';
           insert into auth.users(id) values('11111111-1111-4111-8111-111111111111');
