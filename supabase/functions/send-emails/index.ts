@@ -440,7 +440,7 @@ async function handleCustomerEmail(req: Request) {
   if (custom && (!bodyText || bodyText.length > 5000)) return json({error:"Enter a message of 1 to 5,000 characters."},400);
   let rental: Record<string, unknown> | null = null;
   if (rentalId) {
-    const rentalResult = await adminClient!.from("rentals").select("*,vehicles(name)").eq("id", rentalId).eq("user_id", customerId).single();
+    const rentalResult = await adminClient!.from("rentals").select("id,user_id,merchant_reservation_number,agreement_signed,pickup_date,pickup_time,return_date,return_time,vehicles(name)").eq("id", rentalId).eq("user_id", customerId).single();
     if (rentalResult.error) return json({ error: "The selected rental does not belong to this customer." }, 400);
     rental = rentalResult.data;
   }
@@ -482,7 +482,7 @@ async function handleCustomerEmail(req: Request) {
     if (rental.agreement_signed === true) return json({ error: "This rental agreement is already signed. Nothing was sent." }, 409);
   }
   const agreementSigningUrl = rentalId ? `${clientPortalUrl}?agreement=1&rental=${encodeURIComponent(rentalId)}` : clientPortalUrl;
-  const reference = String(rental?.merchant_reservation_number || rental?.reservation_number || rental?.booking_number || rental?.confirmation_code || rentalId.slice(0,6).toUpperCase());
+  const reference = String(rental?.merchant_reservation_number || rentalId.slice(0,6).toUpperCase());
   const variables: Json = {
     booking_number: reference, custom_body: bodyText,
     customer_name: profile.full_name || "Customer",

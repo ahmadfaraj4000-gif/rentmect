@@ -205,7 +205,7 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
   if (custom && (!rentalId || !customBody.trim() || customBody.length > 600)) throw new Error("Choose a rental and enter 1 to 600 characters.");
   let rental: Record<string, unknown> | null = null;
   if (rentalId) {
-    const result = await adminClient.from("rentals").select("*,vehicles(name)").eq("id", rentalId).eq("user_id", customerId).single();
+    const result = await adminClient.from("rentals").select("id,user_id,merchant_reservation_number,pickup_date,pickup_time,return_date,return_time,vehicles(name)").eq("id", rentalId).eq("user_id", customerId).single();
     if (result.error) throw new Error("The selected rental does not belong to this customer.");
     rental = result.data;
   }
@@ -240,7 +240,7 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
   const vehicleRelation = rental?.vehicles;
   const vehicle = Array.isArray(vehicleRelation) ? vehicleRelation[0] : vehicleRelation as Record<string, unknown> | null;
   const variables = {
-    custom_body: customBody.trim(), booking_number: rental?.merchant_reservation_number || rental?.reservation_number || rental?.booking_number || rental?.confirmation_code || rentalId.slice(0,6).toUpperCase(),
+    custom_body: customBody.trim(), booking_number: rental?.merchant_reservation_number || rentalId.slice(0,6).toUpperCase(),
     customer_name: profile.full_name || "Customer",
     customer_first_name: String(profile.full_name || "Customer").trim().split(/\s+/)[0],
     vehicle_name: extensionVehicleName || vehicle?.name || "your rental vehicle",
@@ -284,7 +284,9 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
       if (detail.status === "delivered") { status="delivered"; break; }
       if (["failed","undelivered"].includes(detail.status)) {
         if (Number(detail.error_code) === 21610) await adminClient.rpc("record_twilio_contact_opt_out",{p_customer_id:customerId,p_phone:profile.phone});
-        const reason = detail.error_message || `Carrier could not deliver the text (Twilio ${detail.error_code || detail.status}).`;
+        const reason = Number(detail.error_code) === 30034
+          ? "Twilio 30034: verify the sending number belongs to the approved campaign’s Messaging Service."
+          : detail.error_message || `Carrier could not deliver the text (Twilio ${detail.error_code || detail.status}).`;
         await adminClient.from("admin_customer_messages").update({status:"failed",last_error:reason}).eq("provider_message_id",sid);
         return {customerId,sid,status:"failed",error:reason};
       }
