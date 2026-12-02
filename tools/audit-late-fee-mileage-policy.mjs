@@ -11,7 +11,7 @@ const publicPolicyFiles = [
   'index.html',
   'requirements.html',
   'weekly-car-rental-ct.html',
-  'car-rental-farmington-ct.html',
+  'hartford-business-car-rentals.html',
   'luxury-car-rental-connecticut.html',
   'script.js',
   'llms.txt',

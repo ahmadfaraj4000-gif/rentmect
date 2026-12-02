@@ -1281,7 +1281,7 @@ const RENT_ME_CT_CHATBOT_TOPICS = [
   },
   {
     keywords: ["pickup", "pick up", "return", "address", "location", "where are you", "where located", "hours", "open", "time window"],
-    response: "Rent Me CT pickup and return are in Farmington, CT. The pickup address is provided after checkout and in your booking confirmation email. Pickup is available from 9 AM to 9 PM. Returns are available 24 hours a day."
+    response: "The pickup address is provided after checkout and in your booking confirmation email. Pickup is available from 9 AM to 9 PM. Returns are available 24 hours a day."
   },
   {
     keywords: ["license", "driver license", "driver's license", "drivers license", "documents", "paperwork", "what do i need", "requirements", "required"],
@@ -1329,7 +1329,7 @@ const RENT_ME_CT_CHATBOT_TOPICS = [
   },
   {
     keywords: ["bradley", "airport", "bdl", "hartford", "windsor locks", "west hartford", "new britain", "plainville", "bristol", "southington", "service area"],
-    response: "Rent Me CT is based in Farmington, CT and serves Farmington, Hartford, West Hartford, New Britain, Bristol, Plainville, Southington, Windsor Locks, Bradley International Airport travelers, and nearby Connecticut areas. We are not located inside Bradley Airport."
+    response: "Rent Me CT serves Hartford, West Hartford, New Britain, Bristol, Plainville, Southington, Windsor Locks, Bradley International Airport travelers, and nearby Connecticut areas. We are not located inside Bradley Airport."
   },
   {
     keywords: ["available", "availability", "reserve", "reservation", "book", "booking", "car available", "choose a car"],
