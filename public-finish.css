@@ -385,8 +385,6 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   .site-v2 .cars2-insurance-badge { position: static; align-self: flex-start; margin-bottom: 6px; padding: 4px 5px; font-size: 9px; letter-spacing: 0.025em; }
 }
 
-.site-v2 .mobile-portal-login { display: none; }
-.site-v2 .site-header .portal-login { color: #123d2a; font-weight: 700; }
 .quick-links-header, html.site-v2 body > .top-bar { width: 100%; }
 @media (min-width: 761px) {
   .site-v2 .site-header .mobile-menu-btn { display: none; }
@@ -396,12 +394,6 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 @media (max-width: 760px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   .site-v2 .site-header:has(nav), .site-v2 .site-header { display: flex; }
   .site-v2 .site-header .mobile-menu-btn { display: grid; }
-  .site-v2 .mobile-portal-login {
-    display: inline-flex; align-items: center; min-height: 44px;
-    margin-left: auto; margin-right: 8px; padding-inline: 10px;
-    color: #123d2a; font-weight: 700; text-decoration: underline;
-    text-underline-offset: 3px;
-  }
 }
 
 .rental-credit { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35em; }
