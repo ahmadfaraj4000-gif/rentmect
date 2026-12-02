@@ -42,7 +42,8 @@ function setupMobileNavigation() {
     trigger.focus({ preventScroll: true });
     window.scrollTo({ top: savedScrollY, behavior: "instant" });
   }
-  trigger.addEventListener("click", () => {
+  trigger.addEventListener("click", event => {
+    dialog.classList.toggle("pointer-open", event.detail > 0);
     savedScrollY = window.scrollY;
     dialog.querySelector(".menu-links").append(nav);
     document.documentElement.classList.add("menu-visible");
@@ -59,6 +60,7 @@ function setupMobileNavigation() {
     if (event.target.closest("a")) dismiss();
   });
   dialog.addEventListener("keydown", (event) => {
+    dialog.classList.remove("pointer-open");
     if (event.key !== "Tab") return;
     const items = dialog.querySelectorAll("a[href],button");
     const first = items[0], last = items[items.length - 1];
