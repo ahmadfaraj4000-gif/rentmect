@@ -34,14 +34,8 @@
     "USB input",
     "AUX input",
   ];
-  const TIME_OPTIONS = Array.from({ length: 30 }, (_, index) => {
-    const minutes = 9 * 60 + index * 30;
-    const hour = Math.floor(minutes / 60);
-    const minute = minutes % 60;
-    const period = hour >= 12 && hour < 24 ? "PM" : "AM";
-    const displayHour = hour % 12 || 12;
-    return `${displayHour}:${String(minute).padStart(2, "0")} ${period}`;
-  });
+  const pickupTimes = getRentalTimeOptions();
+  const returnTimes = getRentalTimeOptions(true);
   const RENT_ME_CT_TIME_ZONE = "America/New_York";
   const RENTAL_OPENING_MINUTES = 9 * 60;
   const RENTAL_LAST_SLOT_MINUTES = 23 * 60 + 30;
@@ -51,7 +45,7 @@
   const handedOffTrip = window.RentMePublicTrip.consumeHandoff(new URL(url));
   const defaultTrip = window.RentMePublicTrip.defaults();
   const requestedPickupDate = validDateParam(handedOffTrip?.pickupDate);
-  const requestedPickupTime = validTimeParam(handedOffTrip?.pickupTime);
+  const requestedPickupTime = validTimeParam(handedOffTrip?.pickupTime, pickupTimes);
   const requestedReturnTime = validTimeParam(handedOffTrip?.returnTime);
   const requestedReturnTimeCustomized =
     handedOffTrip?.returnTimeCustomized === "1"
@@ -918,7 +912,7 @@
 
   function populateTimeOptions() {
     ["cars2PickupTime", "cars2ReturnTime", "cars2DetailPickupTime", "cars2DetailReturnTime"].forEach((id) => {
-      elements[id].innerHTML = TIME_OPTIONS.map((time) => `<option value="${time}">${time}</option>`).join("");
+      elements[id].innerHTML = (id.includes("Pickup") ? pickupTimes : returnTimes).map((time) => `<option value="${time}">${time}</option>`).join("");
     });
   }
 
@@ -966,7 +960,7 @@
       if (!requestedPickupDate || state.trip.pickupDate < earliestSlot.date) state.trip.pickupDate = earliestSlot.date;
       state.trip.pickupTime = earliestSlot.time;
     }
-    if (!validTimeParam(state.trip.pickupTime)) state.trip.pickupTime = "9:00 AM";
+    if (!validTimeParam(state.trip.pickupTime, pickupTimes)) state.trip.pickupTime = "9:00 AM";
     if (!validTimeParam(state.trip.returnTime)) state.trip.returnTime = "9:00 AM";
     if (!validDateParam(state.trip.returnDate) || rentalMinutes() <= 0) {
       state.trip.returnDate = addDays(state.trip.pickupDate, 1);
@@ -980,7 +974,7 @@
   function validTrip() {
     if (!validDateParam(state.trip.pickupDate) || !validDateParam(state.trip.returnDate)) return false;
     if (state.trip.pickupDate < dateInput(0)) return false;
-    if (!validTimeParam(state.trip.pickupTime) || !validTimeParam(state.trip.returnTime)) return false;
+    if (!validTimeParam(state.trip.pickupTime, pickupTimes) || !validTimeParam(state.trip.returnTime)) return false;
     return rentalMinutes() > 0;
   }
 
@@ -1126,8 +1120,8 @@
     return /^\d{4}-\d{2}-\d{2}$/.test(String(value || "")) ? String(value) : "";
   }
 
-  function validTimeParam(value) {
-    return TIME_OPTIONS.includes(String(value || "")) ? String(value) : "";
+  function validTimeParam(value, options = returnTimes) {
+    return options.includes(String(value || "")) ? String(value) : "";
   }
 
   function rentalMinutes() {
@@ -1192,7 +1186,7 @@
   }
 
   function minutesToTime(minutes) {
-    return TIME_OPTIONS.find((option) => timeToMinutes(option) === minutes) || TIME_OPTIONS[0];
+    return returnTimes.find((option) => timeToMinutes(option) === minutes) || pickupTimes[0];
   }
 
   function timeToMinutes(value) {

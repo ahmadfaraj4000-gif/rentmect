@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -123,7 +124,15 @@ check('Homepage uses the clean logo-free showroom background',
 check('Homepage hero shadow is explicitly disabled', read('site-v2.css').includes('text-shadow: none !important'));
 check('Homepage reservation controls share one exact height', read('site-v2.css').includes('height: 52px') && read('site-v2.css').includes('grid-template-columns: repeat(5, minmax(0, 1fr))'));
 check('Homepage reservation form exposes a live trip summary', home.includes('id="bookingSelectionSummary"') && read('script.js').includes('function updateQuickBookingSummary'));
-check('Customer time choices use clear half-hour slots without ambiguous midnight', read('script.js').includes('minutes < 24 * 60; minutes += 30'));
+const bookingSource = read('script.js');
+const timeFunctions = ['getRentalTimeOptions', 'minutesToRentalTime'].map(name => {
+  const start = bookingSource.indexOf('function ' + name + '(');
+  return bookingSource.slice(start, bookingSource.indexOf('\n}', start) + 2);
+}).join('\n');
+const timeOptions = vm.runInNewContext(timeFunctions + '\ngetRentalTimeOptions');
+check('Pickup and return choices use the requested half-hour windows',
+  timeOptions().length === 25 && timeOptions()[0] === '9:00 AM' && timeOptions().at(-1) === '9:00 PM'
+  && timeOptions(true).length === 48 && timeOptions(true)[0] === '12:00 AM' && timeOptions(true).at(-1) === '11:30 PM');
 check('Homepage features use a balanced two-column grid', /\.site-v2 \.feature-grid\s*\{\s*grid-template-columns: repeat\(2,/m.test(read('site-v2.css')));
 check('Homepage reviews use one balanced three-column row', /\.site-v2 \.review-grid\s*\{\s*grid-template-columns: repeat\(3,/m.test(read('site-v2.css')));
 check('Homepage removes the childlike explanation-card section', !home.includes('intro-section') && !home.includes('Wheelbase Checkout') && !home.includes('Clear Rental Terms'));
@@ -141,8 +150,8 @@ check('Homepage uses the requested section order',
   && home.indexOf('dark-section') < home.indexOf('insurance-section')
   && home.indexOf('insurance-section') < home.indexOf('reviews-section')
   && home.indexOf('reviews-section') < home.indexOf('cta-section'));
-check('Homepage shows the 9 AM to midnight operating window', home.includes('9AM–MIDNIGHT'));
-check('Homepage structured hours match the 9 AM to midnight window', home.includes('"openingHours": "Mo-Su 09:00-23:59"'));
+check('Homepage shows pickup hours and 24-hour returns', home.includes('9 AM–9 PM') && home.includes('24-hour returns'));
+check('Homepage structured hours match the 9 AM to 9 PM pickup window', home.includes('"openingHours": "Mo-Su 09:00-21:00"'));
 check('Homepage red statistics have no text shadow', read('site-v2.css').includes('.site-v2 .stats-grid strong') && read('site-v2.css').includes('text-shadow: none !important'));
 includes('cars-2.js', 'get_admin_calendar_fleet_availability', 'Cars-2 checks live calendar availability');
 includes('cars-2.js', 'create_website_pending_booking', 'Cars-2 creates the database-backed checkout hold');
