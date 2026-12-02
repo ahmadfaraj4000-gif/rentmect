@@ -265,7 +265,7 @@
 .rental-signature, .rental-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 .rental-signature img { display: block; width: 98px; height: auto; }
 .rental-legal a, .rental-credit, .rental-signature span { font-size: 14px; }
-.rental-credit { justify-self: start; }
+.rental-credit { justify-self: center; text-align: center; }
 .rental-footer :focus-visible { outline: 3px solid #165a3c; outline-offset: 2px; }
 body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-bottom, 0px)); }
 .privacy-banner {

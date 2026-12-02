@@ -157,7 +157,7 @@
       "name": "Do I need insurance to rent?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Renters must provide valid auto insurance unless Rent Me CT confirms otherwise in writing. Upload the insurance declaration page showing the policyholder, active dates, and coverage; other insurance documents may be rejected."
+        "text": "Renters must provide valid auto insurance unless Rent Me CT confirms otherwise in writing. For personal insurance, upload your declarations page showing the policyholder, effective dates, and coverage."
       }
     },
     {
@@ -172,7 +172,7 @@
 }
 </script>
   <script src="mobile-navigation.js?v=20261201" defer></script>
-  <link rel="stylesheet" href="public-finish.css?v=20261201">
+  <link rel="stylesheet" href="public-finish.css?v=20261201-credit">
   <script src="public-preferences.js?v=20261201" defer></script>
 </head>
 
@@ -270,39 +270,39 @@
       </div>
 
 <div class="vehicle-grid">
-  <article class="vehicle-card featured-price-card" data-wheelbase-rental-id="517442">
+  <article class="vehicle-card featured-price-card" data-vehicle-id="782ca0a3-e98b-472c-a409-9f86278bf84c">
     <div class="vehicle-image placeholder suv" role="img" aria-label="Audi A8L luxury sedan available near Hartford, Connecticut"></div>
       <div class="vehicle-body">
         <h3>Audi A8L</h3>
         <p>Luxury Sedan • Executive Comfort</p>
-        <strong class="featured-rental-price" data-days="4" data-daily-rate="119">From $476 / 4 days</strong>
+        <strong class="featured-rental-price" data-days="4">Check current rates</strong>
       </div>
     </article>
 
-    <article class="vehicle-card featured-price-card" data-wheelbase-rental-id="517457">
+    <article class="vehicle-card featured-price-card" data-vehicle-id="0c6c47a0-cf6c-48e3-bef3-ec59464084d7">
       <div class="vehicle-image placeholder luxury" role="img" aria-label="Mercedes-Benz CLS AMG 550 luxury rental near Hartford, Connecticut"></div>
       <div class="vehicle-body">
         <h3>Benz CLS AMG 550</h3>
         <p>Performance Luxury • Sport Executive</p>
-        <strong class="featured-rental-price" data-days="4" data-daily-rate="89">From $356 / 4 days</strong>
+        <strong class="featured-rental-price" data-days="4">Check current rates</strong>
       </div>
     </article>
 
-    <article class="vehicle-card featured-price-card" data-wheelbase-rental-id="517462">
+    <article class="vehicle-card featured-price-card" data-vehicle-id="e7df807f-2ee2-4867-ba4d-a571489b871c">
       <div class="vehicle-image placeholder sedan" role="img" aria-label="BMW 330I sedan rental serving Hartford, Connecticut"></div>
       <div class="vehicle-body">
         <h3>BMW 330I</h3>
         <p>Luxury Sedan • Clean and Modern</p>
-        <strong class="featured-rental-price" data-days="4" data-daily-rate="69">From $276 / 4 days</strong>
+        <strong class="featured-rental-price" data-days="4">Check current rates</strong>
       </div>
     </article>
 
-    <article class="vehicle-card featured-price-card" data-wheelbase-rental-id="517456">
+    <article class="vehicle-card featured-price-card" data-vehicle-id="9c321d8f-534e-4587-b606-3d01f7574406">
       <div class="vehicle-image placeholder q3" role="img" aria-label="Audi Q3 number 100 luxury compact SUV rental near Hartford, Connecticut"></div>
       <div class="vehicle-body">
         <h3>Audi Q3 #100</h3>
         <p>Luxury Compact SUV • Quattro AWD</p>
-        <strong class="featured-rental-price" data-days="4" data-daily-rate="84">From $336 / 4 days</strong>
+        <strong class="featured-rental-price" data-days="4">Check current rates</strong>
       </div>
     </article>
   </div>
@@ -351,7 +351,7 @@
     <p class="eyebrow">Rental Insurance Options</p>
     <h2>Every Renter Must Be Insured</h2>
     <p>
-      Customers can bring valid personal auto insurance, review the third-party coverage options below, or choose available Wheelbase insurance during checkout. When uploading personal insurance, use the declaration page showing the policyholder, active dates, and coverage; other documents may be rejected. A rental cannot be picked up without valid coverage.
+      Valid coverage is required before pickup. If you use personal auto insurance, upload your declarations page showing the policyholder, effective dates, and coverage. For third-party coverage, see the options below.
     </p>
   </div>
 
@@ -478,7 +478,7 @@
         </details>
         <details class="seo-faq-card">
           <summary><h3>Do I need insurance to rent?</h3></summary>
-          <p>Renters must provide valid auto insurance unless Rent Me CT confirms otherwise in writing. Upload the insurance declaration page showing the policyholder, active dates, and coverage; other insurance documents may be rejected.</p>
+          <p>Renters must provide valid auto insurance unless Rent Me CT confirms otherwise in writing. For personal insurance, upload your declarations page showing the policyholder, effective dates, and coverage.</p>
         </details>
         <details class="seo-faq-card">
           <summary><h3>How should I enter my name for identity verification?</h3></summary>
@@ -532,63 +532,8 @@
     </div>
   </footer>
 
-  <script src="script.js?v=20261201-pickup"></script>
+  <script src="script.js?v=20261201-insurance"></script>
 
-  <script>
-    const WHEELBASE_RENTAL_API_URL = "https://api.outdoorsy.co/v0/rentals";
 
-    function getWheelbaseRentalDailyRate(rental) {
-      const cents = [
-        rental?.active_price?.day,
-        rental?.price?.day,
-        rental?.price_per_day,
-        rental?.daily_rate_cents,
-        rental?.day_price,
-        rental?.original_day_price,
-        rental?.calculated_day_price
-      ].find((value) => Number(value) > 1000);
-      if (Number(cents) > 1000) return Number(cents) / 100;
-
-      const dollars = [
-        rental?.daily_rate,
-        rental?.base_price,
-        rental?.rate,
-        rental?.price?.daily,
-        rental?.active_price?.daily
-      ].find((value) => Number(value) > 0);
-      return Number(dollars) || 0;
-    }
-
-    async function syncFeaturedWheelbasePrices() {
-      const cards = [...document.querySelectorAll(".featured-price-card[data-wheelbase-rental-id]")];
-
-      await Promise.all(cards.map(async (card) => {
-        const rentalId = card.dataset.wheelbaseRentalId || "";
-        if (!/^\d+$/.test(rentalId)) return;
-
-        try {
-          const response = await fetch(`${WHEELBASE_RENTAL_API_URL}/${encodeURIComponent(rentalId)}`, {
-            cache: "no-store",
-            headers: { Accept: "application/json" }
-          });
-          if (!response.ok) return;
-
-          const rental = await response.json();
-          const dailyRate = getWheelbaseRentalDailyRate(rental);
-          const price = card.querySelector(".featured-rental-price");
-          const days = Number(price?.dataset.days || 4);
-          if (!price || dailyRate <= 0 || days <= 0) return;
-
-          price.dataset.dailyRate = String(dailyRate);
-          price.textContent = `From $${(dailyRate * days).toFixed(0)} / ${days} days`;
-        } catch (error) {
-          console.warn("Wheelbase featured price request failed", { rentalId, error });
-        }
-      }));
-    }
-
-    document.addEventListener("DOMContentLoaded", syncFeaturedWheelbasePrices);
-
-  </script>
 </body>
 </html>
