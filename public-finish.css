@@ -403,6 +403,10 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   color: #45614e; font-size: 14px; font-weight: 700; text-decoration: none;
 }
 .rental-footer .rental-credit a:is(:hover, :focus-visible, :active) { color: #101b14; }
+@media (min-width: 901px) {
+  .rental-footer-closing { grid-template-columns: 1fr auto; align-items: center; }
+  .rental-credit { justify-self: end; }
+}
 @media (min-width: 641px) and (max-width: 900px) {
   .rental-footer-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
