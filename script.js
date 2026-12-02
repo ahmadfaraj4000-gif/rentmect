@@ -470,7 +470,6 @@ function createPromotionPopup() {
     <div class="promo-modal-backdrop" data-promo-close></div>
     <div class="promo-modal-panel">
       <button class="promo-modal-close" type="button" data-promo-close aria-label="Close promotion">×</button>
-      <p class="promo-kicker" data-promo-kicker></p>
       <p class="promo-discount"><strong data-promo-offer></strong> <span data-promo-offer-suffix></span></p>
       <h2 id="weekendPromoTitle" data-promo-popup-title></h2>
       <p class="promo-copy" data-promo-popup-body></p>
@@ -515,7 +514,6 @@ function createPromotionBanner() {
 }
 
 function hydratePromotionPopup(modal, promotion) {
-  setPromotionText(modal, "[data-promo-kicker]", promotion.popup_kicker);
   setPromotionText(modal, "[data-promo-offer]", promotion.offer_value);
   setPromotionText(modal, "[data-promo-offer-suffix]", promotion.offer_suffix);
   setPromotionText(modal, "[data-promo-popup-title]", promotion.popup_title);
@@ -692,7 +690,6 @@ function setupContactModal() {
       <div class="contact-modal-backdrop" data-contact-close></div>
       <div class="contact-modal-panel">
         <button class="contact-modal-close" type="button" data-contact-close aria-label="Close contact popup">×</button>
-        <p class="eyebrow">Contact</p>
         <h2 id="contactModalTitle">Call Rent Me CT</h2>
         <div class="contact-number-list">
           <div class="contact-number-row">
