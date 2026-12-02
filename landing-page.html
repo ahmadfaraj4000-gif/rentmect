@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png?v=2" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Bebas+Neue&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="site-v2.css?v=20261201-banner-2" media="(max-width: 760px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse)">
+  <link rel="stylesheet" href="site-v2.css?v=20261201-solid" media="(max-width: 760px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse)">
   <script src="mobile-navigation.js?v=20261201" defer></script>
   <style>
     :root {
@@ -39,11 +39,9 @@
     body {
       font-family: 'Barlow', Arial, Helvetica, sans-serif;
       color: var(--text);
-      background:
-        radial-gradient(circle at top left, rgba(18, 61, 42, 0.09), transparent 25%),
-        linear-gradient(180deg, #fafbfc, #eef2f5);
+      background: #f4f6f5;
       display: flex;
-      justify-content: center;
+      flex-direction: column;
       align-items: center;
       min-height: 100vh;
     }
@@ -87,6 +85,7 @@
     }
 
     .page {
+      margin-top: 50px;
       width: 100%;
       max-width: 420px;
       padding: 30px 20px;
@@ -211,9 +210,12 @@
       body { flex-direction: column; justify-content: flex-start; }
       .phone-banner { position: static; padding-block: 0; }
       .site-v2 .quick-links-header { display: flex; width: 100%; }
-      .page { margin-block: auto; }
+      .page {
+      margin-top: 50px; margin-block: auto; }
     }
   </style>
+  <link rel="stylesheet" href="public-finish.css?v=20261201">
+  <script src="public-preferences.js?v=20261201" defer></script>
 </head>
 
 <body>
@@ -252,9 +254,45 @@
 
     <p class="location">Hartford, CT</p>
 
-    <footer class="powered-by">
-      Powered by <a href="https://reimagebs.com" target="_blank" rel="noopener">REIMAGE BUSINESS SOLUTIONS</a>
-    </footer>
+
   </main>
+  <footer class="rental-footer">
+    <div class="rental-footer-inner">
+      <nav class="rental-footer-groups" aria-label="Rental information">
+        <details open><summary>Reservations</summary><ul>
+          <li><a href="cars-2.html">Browse cars and book</a></li>
+          <li><a href="https://login.rentmect.com/">Client portal</a></li>
+          <li><a href="requirements.html">Rental requirements</a></li>
+          <li><a href="agreement.html">Rental agreement</a></li>
+          <li><a href="contact.html">Contact and pickup</a></li>
+          <li><a href="tel:+18605586031">Call 860-558-6031</a></li>
+        </ul></details>
+        <details open><summary>Locations</summary><ul>
+          <li><a href="car-rental-farmington-ct.html">Farmington pickup</a></li>
+          <li><a href="bradley-airport-car-rental.html">Bradley International Airport travelers</a></li>
+          <li><a href="hartford-business-car-rentals.html">Hartford business travel</a></li>
+          <li><a href="new-britain-replacement-car-rentals.html">New Britain replacement cars</a></li>
+          <li><a href="west-hartford-family-suv-rentals.html">West Hartford family SUVs</a></li>
+        </ul></details>
+        <details open><summary>Rental guides</summary><ul>
+          <li><a href="connecticut-passenger-van-rentals.html">Passenger vans for group trips</a></li>
+          <li><a href="weekly-car-rental-ct.html">Weekly car rentals</a></li>
+          <li><a href="luxury-car-rental-connecticut.html">Luxury cars in Connecticut</a></li>
+          <li><a href="rental-policies.html">Deposits, cancellations and rental policies</a></li>
+        </ul></details>
+      </nav>
+      <div class="rental-footer-closing">
+        <div class="rental-signature"><a href="index.html"><img src="assets/logo.png" alt="Rent Me CT home" width="98"></a><span>© 2026 Rent Me CT</span></div>
+        <nav class="rental-legal" aria-label="Legal and privacy">
+          <a href="privacy-policy.html">Privacy policy</a><a href="terms.html">Terms of service</a>
+          <a href="accessibility.html">Accessibility</a><a href="cookie-policy.html">Cookie policy</a>
+          <a href="cookie-policy.html" data-manage-cookie-preferences>Cookie settings</a>
+          <a href="privacy-choices.html">Do not sell or share my personal information</a>
+          <a href="ftc-disclosure.html">FTC disclosure</a><a href="sitemap.html">Sitemap</a>
+        </nav>
+        <a class="rental-credit" href="https://reimagebs.com/">Powered by RE IMAGE Business Solutions</a>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>

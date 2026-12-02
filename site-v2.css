@@ -228,9 +228,8 @@
   padding-bottom: 36px;
   padding-left: 32px;
   border-radius: 20px;
-  background:
-    linear-gradient(90deg, rgba(5, 13, 9, 0.78), rgba(5, 13, 9, 0.42)),
-    url("assets/background-clean.webp") center / cover no-repeat;
+  background: #434946 url("assets/background-clean.webp") center / cover no-repeat;
+  background-blend-mode: multiply;
   color: #fff;
 }
 
@@ -732,9 +731,7 @@
   padding: 64px 48px;
   border: 1px solid var(--v2-line);
   border-radius: 20px;
-  background:
-    radial-gradient(circle at 50% 0, rgba(165, 27, 33, 0.045), transparent 34%),
-    #fbfbfa;
+  background: #fbfbfa;
   box-shadow: 0 18px 42px rgba(23, 25, 23, 0.05);
 }
 
