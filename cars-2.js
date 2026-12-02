@@ -440,7 +440,7 @@
         <div class="cars2-card-body">
           <div class="cars2-card-header">
             <h2>${escapeHtml(vehicleCardName(vehicle))}</h2>
-            <span class="cars2-card-status ${statusClass}" aria-label="${escapeHtml(statusLabel)}" title="${escapeHtml(statusLabel)}">${escapeHtml(status)}</span>
+            <span class="cars2-card-status ${statusClass}" aria-label="${escapeHtml(statusLabel)}" title="${escapeHtml(statusLabel)}"><span class="cars2-card-status-label">${escapeHtml(status)}</span></span>
           </div>
           <p class="cars2-card-meta">${escapeHtml(vehicleFleetLabel(vehicle))}</p>
           <ul>

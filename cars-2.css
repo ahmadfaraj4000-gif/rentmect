@@ -1440,9 +1440,27 @@ body.cars2-modal-open {
     gap: 10px;
   }
   .cars2-card-body { padding: 12px; }
-  .cars2-card-header { align-items: baseline; gap: 4px; }
-  .cars2-card-header .cars2-card-status { margin: 0; padding: 3px 5px; line-height: 1.15; }
-  .cars2-card-body h2 { font-size: clamp(16px, 4vw, 21px); overflow-wrap: anywhere; }
+  .cars2-card-header {
+    --title-line: 24px;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .cars2-card-header .cars2-card-status {
+    display: inline-grid;
+    place-items: center;
+    height: 20px;
+    margin: calc((var(--title-line) - 20px) / 2) 0 0;
+    padding: 0 6px;
+    font-weight: 650;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .cars2-card-status-label { text-box: trim-both cap alphabetic; }
+  .site-v2 .cars2-card-body .cars2-card-header h2 {
+    font-size: clamp(16px, 4vw, 21px);
+    line-height: var(--title-line);
+    overflow-wrap: anywhere;
+  }
   .cars2-card-meta { font-size: 12px; }
   .cars2-card-body ul { margin-block: 10px; padding-left: 14px; font-size: 12px; line-height: 1.45; }
   .cars2-card-price { flex-wrap: wrap; column-gap: 4px; margin-bottom: 10px; padding-top: 9px; }
