@@ -203,15 +203,29 @@
       });
       renderVehicles();
     });
+    let zoomedCard = null;
+    function updateZoomedPhoto(direction) {
+      if (direction) slideCardImage(zoomedCard, direction);
+      const photo = zoomedCard.querySelector("[data-card-image]");
+      elements.cars2ZoomedImage.src = photo.src;
+      elements.cars2ZoomedImage.alt = photo.alt;
+      elements.cars2PhotoCount.textContent = zoomedCard.querySelector(".cars2-card-gallery-counter").textContent;
+    }
+    elements.cars2PhotoViewer.querySelectorAll("[data-gallery-direction]").forEach((button) => {
+      button.addEventListener("click", () => updateZoomedPhoto(Number(button.dataset.galleryDirection)));
+    });
+    elements.cars2PhotoViewer.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      updateZoomedPhoto(event.key === "ArrowLeft" ? -1 : 1);
+    });
+    elements.cars2PhotoViewer.addEventListener("close", () => { zoomedCard = null; });
     elements.cars2Grid.addEventListener("click", (event) => {
       const zoom = event.target.closest(".cars2-photo-zoom");
       if (zoom) {
-        const card = zoom.closest(".cars2-vehicle-card");
-        const photo = card.querySelector("[data-card-image]");
-        elements.cars2PhotoTitle.textContent = card.querySelector("h2").textContent;
-        elements.cars2PhotoCount.textContent = card.querySelector(".cars2-card-gallery-counter").textContent;
-        elements.cars2ZoomedImage.src = photo.src;
-        elements.cars2ZoomedImage.alt = photo.alt;
+        zoomedCard = zoom.closest(".cars2-vehicle-card");
+        elements.cars2PhotoTitle.textContent = zoomedCard.querySelector("h2").textContent;
+        updateZoomedPhoto(0);
         elements.cars2PhotoViewer.showModal();
         return;
       }

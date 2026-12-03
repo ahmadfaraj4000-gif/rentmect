@@ -603,7 +603,8 @@
   border: 1px solid rgba(18, 61, 42, .18);
   border-radius: 50%;
   background: rgba(255, 255, 255, .94);
-  color: var(--cars2-olive);
+  color: var(--v2-ink);
+  -webkit-tap-highlight-color: transparent;
   box-shadow: 0 5px 18px rgba(10, 25, 16, .14);
   cursor: pointer;
   animation: none;
@@ -636,7 +637,8 @@
 .cars2-card-gallery-arrow:focus-visible,
 .cars2-gallery-arrow:hover,
 .cars2-gallery-arrow:focus-visible {
-  border-color: var(--cars2-olive);
+  border-color: var(--v2-ink);
+  -webkit-tap-highlight-color: transparent;
   background: #fff;
 }
 
@@ -708,8 +710,9 @@ body:has(.cars2-photo-viewer[open]) { overflow: hidden; }
   align-items: center;
   gap: 10px;
   padding: 6px 10px 6px 16px;
-  background: var(--cars2-olive);
-  color: white;
+  border-bottom: 1px solid var(--v2-line);
+  background: var(--v2-surface);
+  color: var(--v2-ink);
 }
 
 .cars2-photo-viewer h2 {
@@ -719,10 +722,20 @@ body:has(.cars2-photo-viewer[open]) { overflow: hidden; }
   line-height: 1.2;
 }
 
-.cars2-photo-viewer header span {
+.cars2-viewer-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-top: 1px solid var(--v2-line);
+  background: var(--v2-surface);
+  color: var(--v2-ink);
+}
+
+.cars2-viewer-controls span {
   flex: none;
   padding: 3px 8px;
-  border: 1px solid rgb(255 255 255 / 32%);
+  border: 1px solid var(--v2-line);
   border-radius: 999px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -736,16 +749,20 @@ body:has(.cars2-photo-viewer[open]) { overflow: hidden; }
   height: 44px;
   border: 0;
   background: transparent;
-  color: white;
+  color: inherit;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.cars2-photo-viewer button:is(:hover, :focus-visible) { background: var(--v2-olive-dark); }
-.cars2-photo-viewer button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+@media (hover: hover) {
+  .cars2-photo-viewer button:hover { background: #f2f2f2; }
+}
+.cars2-photo-viewer button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.cars2-photo-viewer button:active { background: #e5e5e5; }
 .cars2-photo-viewer img {
   display: block;
   width: 100%;
-  max-height: calc(100dvh - 100px);
+  max-height: calc(100dvh - 144px);
   object-fit: contain;
 }
 
@@ -1458,6 +1475,9 @@ body.cars2-modal-open {
     background: transparent;
     box-shadow: none;
   }
+
+  .cars-v2-page :is(.cars2-card-gallery-arrow, .cars2-gallery-arrow):active { background: #e5e5e5; }
+  .cars-v2-page :is(.cars2-card-gallery-arrow, .cars2-gallery-arrow):focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
   :is(.cars2-card-gallery-arrow, .cars2-gallery-arrow).previous {
     grid-column: 1;
