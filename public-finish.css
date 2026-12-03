@@ -571,11 +571,8 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 #mobile-navigation .rental-social a { width: 48px; min-height: 48px; }
 #mobile-navigation .rental-social img { width: 32px; height: 32px; }
 
-#mobile-navigation .menu-links nav a { text-decoration: none; text-underline-offset: .2em; text-decoration-thickness: 1px; text-decoration-skip-ink: auto; }
-#mobile-navigation .menu-links nav a:not(.menu-primary):hover { text-decoration: none; }
-@media (hover: hover) {
-  #mobile-navigation .menu-links nav a:not(.menu-primary):hover { text-decoration: underline; text-underline-offset: .2em; }
-}
+#mobile-navigation .menu-links nav a { text-decoration: none; }
+#mobile-navigation .menu-links nav a:not(.menu-primary):hover { color: #187044; }
 #mobile-navigation .menu-links nav .menu-primary:is(a,button) {
   display: inline-grid; place-items: center; justify-self: center; align-self: center;
   width: fit-content; max-width: 100%; min-height: 44px; box-sizing: border-box;
@@ -677,10 +674,6 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 #mobile-navigation[open] .rental-social { align-self: center; margin: clamp(12px, 2.8dvh, 24px) 0 0; padding: 0; }
 #mobile-navigation[open] .rental-social:empty { display: none; }
 #mobile-navigation[open] .menu-links nav > a:not(.menu-primary):focus-visible {
-  outline: none;
-  box-shadow: none;
-  text-decoration: underline;
-  text-decoration-color: var(--v2-olive-dark);
-  text-decoration-thickness: 2px;
-  text-underline-offset: .2em;
+  outline: 2px solid var(--v2-olive-dark);
+  outline-offset: -2px;
 }
