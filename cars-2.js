@@ -14,6 +14,15 @@
     "191-1", "191-2", "210-1", "210-2", "225-2", "321-1",
     "451-2", "474-1", "649-2", "656-1", "656-2", "656-3",
   ]);
+  const FULL_SIZE_FLEET_PHOTOS = new Set([
+    "158-1.webp", "158-2.webp", "158-3.webp", "158-4.webp", "191-1.jpg",
+    "191-2.jpg", "191-3.webp", "191-4.webp", "224-1.webp", "224-2.webp",
+    "224-4.webp", "418-1.webp", "418-2.webp", "418-3.webp", "452-1.webp",
+    "452-2.webp", "452-3.webp", "473-2.webp", "473-3.webp", "473-4.webp",
+    "649-1.webp", "649-2.jpg", "649-3.webp", "649-4.webp", "650-1.webp",
+    "656-1.jpg", "656-2.jpg", "656-3.jpg", "656-4.webp", "YPS-1.webp",
+    "YPS-2.webp", "YPS-3.webp",
+  ]);
   const FEATURE_PRIORITY = [
     "Apple CarPlay",
     "Blind spot warning",
@@ -207,7 +216,7 @@
     function updateZoomedPhoto(direction) {
       if (direction) slideCardImage(zoomedCard, direction);
       const photo = zoomedCard.querySelector("[data-card-image]");
-      elements.cars2ZoomedImage.src = photo.src;
+      setLargePhoto(elements.cars2ZoomedImage, photo.src);
       elements.cars2ZoomedImage.alt = photo.alt;
       elements.cars2PhotoCount.textContent = zoomedCard.querySelector(".cars2-card-gallery-counter").textContent;
     }
@@ -1096,18 +1105,26 @@
     if (counter) counter.textContent = `${index + 1} / ${images.length}`;
   }
 
+  function setLargePhoto(image, source) {
+    const url = new URL(source, document.baseURI);
+    const file = url.pathname.slice("/assets/fleet-2/".length);
+    const hasOriginal = (url.origin === location.origin || url.origin === "https://rentmect.com")
+      && !url.search && url.pathname.startsWith("/assets/fleet-2/") && FULL_SIZE_FLEET_PHOTOS.has(file);
+    image.onerror = () => {
+      image.onerror = null;
+      image.src = hasOriginal ? source : FALLBACK_IMAGE;
+    };
+    image.src = hasOriginal ? `assets/fleet-large/${file.replace(/\.[^.]+$/, ".webp")}` : source;
+  }
+
   function showDetailImage(requestedIndex) {
     const vehicle = selectedVehicle();
     if (!vehicle) return;
     const images = vehicleImages(vehicle);
     const index = (requestedIndex + images.length) % images.length;
     state.galleryIndex = index;
-    elements.cars2FeaturedImage.src = images[index];
+    setLargePhoto(elements.cars2FeaturedImage, images[index]);
     elements.cars2FeaturedImage.alt = `${vehicle.name || "Rent Me CT vehicle"} photo ${index + 1} of ${images.length}`;
-    elements.cars2FeaturedImage.onerror = () => {
-      elements.cars2FeaturedImage.onerror = null;
-      elements.cars2FeaturedImage.src = FALLBACK_IMAGE;
-    };
     elements.cars2GalleryCounter.textContent = `${index + 1} / ${images.length}`;
     elements.cars2Thumbnails.querySelectorAll("[data-image-index]").forEach((button) => {
       const active = Number(button.dataset.imageIndex) === index;
