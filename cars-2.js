@@ -216,7 +216,7 @@
     function updateZoomedPhoto(direction) {
       if (direction) slideCardImage(zoomedCard, direction);
       const photo = zoomedCard.querySelector("[data-card-image]");
-      setLargePhoto(elements.cars2ZoomedImage, photo.src);
+      setZoomPhoto(elements.cars2ZoomedImage, photo.src);
       elements.cars2ZoomedImage.alt = photo.alt;
       elements.cars2PhotoCount.textContent = zoomedCard.querySelector(".cars2-card-gallery-counter").textContent;
     }
@@ -1105,7 +1105,7 @@
     if (counter) counter.textContent = `${index + 1} / ${images.length}`;
   }
 
-  function setLargePhoto(image, source) {
+  function setZoomPhoto(image, source) {
     const url = new URL(source, document.baseURI);
     const file = url.pathname.slice("/assets/fleet-2/".length);
     const hasOriginal = (url.origin === location.origin || url.origin === "https://rentmect.com")
@@ -1123,7 +1123,11 @@
     const images = vehicleImages(vehicle);
     const index = (requestedIndex + images.length) % images.length;
     state.galleryIndex = index;
-    setLargePhoto(elements.cars2FeaturedImage, images[index]);
+    elements.cars2FeaturedImage.onerror = () => {
+      elements.cars2FeaturedImage.onerror = null;
+      elements.cars2FeaturedImage.src = FALLBACK_IMAGE;
+    };
+    elements.cars2FeaturedImage.src = images[index];
     elements.cars2FeaturedImage.alt = `${vehicle.name || "Rent Me CT vehicle"} photo ${index + 1} of ${images.length}`;
     elements.cars2GalleryCounter.textContent = `${index + 1} / ${images.length}`;
     elements.cars2Thumbnails.querySelectorAll("[data-image-index]").forEach((button) => {
