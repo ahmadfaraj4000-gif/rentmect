@@ -23,10 +23,10 @@
 
   <link rel="canonical" href="https://rentmect.com/" />
   <link rel="stylesheet" href="styles.css?v=20260816-calendar-picker-4" />
-  <link rel="stylesheet" href="site-v2.css?v=20261201-sharednav" />
-  <link rel="stylesheet" href="booking-picker.css?v=20261201-dividers" />
+  <link rel="stylesheet" href="site-v2.css?v=f363f0b27029" />
+  <link rel="stylesheet" href="booking-picker.css?v=c179accd33fc" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png?v=2" />
-  <script src="booking-picker.js?v=20260816-mobile-sheet-1" defer></script>
+  <script src="booking-picker.js?v=8dc9121b4fb7" defer></script>
 
   <script type="application/ld+json">
 {
@@ -171,17 +171,12 @@
   ]
 }
 </script>
-  <script src="mobile-navigation.js?v=78db235325e4" defer></script>
-  <link rel="stylesheet" href="public-finish.css?v=922c73d0b098">
+  <script src="mobile-navigation.js?v=2954b843d75a" defer></script>
+  <link rel="stylesheet" href="public-finish.css?v=8d62e9456a32">
   <script src="public-preferences.js?v=20261201-fleet" defer></script>
 </head>
 
 <body class="site-v2 home-page">
-  <div class="top-bar">
-    <div>Call/Text 24/7: <a href="tel:+18605586031">860-558-6031</a></div>
-
-  </div>
-
   <header class="site-header">
     <a href="index.html" class="logo-wrap">
       <img src="assets/logo.png" alt="Rent Me CT car rental serving Hartford, Connecticut" />
@@ -198,8 +193,9 @@
       <a class="portal-login" href="https://login.rentmect.com/">Login</a>
       <a class="nav-cta reserve-btn" href="cars-2.html">Reserve Now</a>
     </nav>
-  <div class="rental-social"><a href="https://www.instagram.com/rentmect/" aria-label="Rent Me CT on Instagram"><img src="assets/social-instagram.svg" alt="" width="18" height="18"></a><a href="https://www.facebook.com/share/1GRXbBefVu/" aria-label="Rent Me CT on Facebook"><img src="assets/social-facebook-f.svg" alt="" width="18" height="18"></a></div>
+  <div class="rental-social"><a class="header-call" href="tel:+18605586031" aria-label="Call Rent Me CT at 860-558-6031"><img src="assets/phone.svg" alt="" width="18" height="18"></a><a href="https://www.instagram.com/rentmect/" aria-label="Rent Me CT on Instagram"><img src="assets/social-instagram.svg" alt="" width="18" height="18"></a><a href="https://www.facebook.com/share/1GRXbBefVu/" aria-label="Rent Me CT on Facebook"><img src="assets/social-facebook-f.svg" alt="" width="18" height="18"></a><a href="https://www.tiktok.com/@rent.me.ct" aria-label="Rent Me CT on TikTok"><img src="assets/social-tiktok.svg" alt="" width="18" height="18"></a></div>
   </header>
+  <a class="floating-call" href="tel:+18605586031" aria-label="Call Rent Me CT at 860-558-6031"><img src="assets/phone.svg" alt="" width="18" height="18"></a>
 
   <div class="promo-modal" id="weekendPromoModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="weekendPromoTitle">
     <div class="promo-modal-backdrop" data-promo-close></div>
@@ -263,49 +259,29 @@
       </div>
     </section>
 
-    <section class="section vehicles-preview">
+    <section class="section vehicles-preview" id="available-cars" aria-labelledby="availableCarsTitle">
       <div class="section-heading">
-        <h2>Featured Cars in Our Fleet</h2>
+        <h2 id="availableCarsTitle">Available cars</h2>
+        <a href="cars-2.html" class="btn-secondary" data-featured-more>View All Rentals</a>
+        <p data-featured-trip></p>
       </div>
-
-      <div class="vehicle-grid">
-        <article class="vehicle-card featured-price-card" data-vehicle-id="782ca0a3-e98b-472c-a409-9f86278bf84c">
-          <img class="featured-car-photo" src="assets/Audi-A8L-YPS.webp" alt="Audi A8L" loading="lazy">
+      <p class="center" role="status" data-featured-status>Checking availability…</p>
+      <div class="vehicle-grid" data-featured-grid></div>
+      <template id="availableCarCard">
+        <article class="vehicle-card featured-price-card">
+          <img class="featured-car-photo" alt="" loading="lazy" decoding="async">
           <div class="vehicle-body">
-            <h3>Audi A8L</h3>
-            <p>Full-size luxury sedan</p>
-            <div class="featured-rate"><strong class="featured-rental-price" data-days="4">Check current rates</strong></div>
+            <div class="cars2-card-header">
+              <h3></h3>
+              <span class="cars2-card-status available"><span class="cars2-card-status-label">Available</span></span>
+            </div>
+            <p data-featured-type></p>
+            <div class="featured-rate"><strong class="featured-rental-price"></strong><span></span></div>
+            <small class="featured-price-note">Before taxes and deposit</small>
+            <a class="btn-primary" data-featured-book>View &amp; Book</a>
           </div>
         </article>
-        <article class="vehicle-card featured-price-card" data-vehicle-id="0c6c47a0-cf6c-48e3-bef3-ec59464084d7">
-          <img class="featured-car-photo" src="assets/Benz-CLS-AMG-550-224.webp" alt="Mercedes-Benz CLS 550" loading="lazy">
-          <div class="vehicle-body">
-            <h3>Mercedes-Benz CLS 550</h3>
-            <p>Sport luxury sedan</p>
-            <div class="featured-rate"><strong class="featured-rental-price" data-days="4">Check current rates</strong></div>
-          </div>
-        </article>
-        <article class="vehicle-card featured-price-card" data-vehicle-id="e7df807f-2ee2-4867-ba4d-a571489b871c">
-          <img class="featured-car-photo" src="assets/BMW-330I-157.webp" alt="BMW 330i" loading="lazy">
-          <div class="vehicle-body">
-            <h3>BMW 330i</h3>
-            <p>Compact sport sedan</p>
-            <div class="featured-rate"><strong class="featured-rental-price" data-days="4">Check current rates</strong></div>
-          </div>
-        </article>
-        <article class="vehicle-card featured-price-card" data-vehicle-id="9c321d8f-534e-4587-b606-3d01f7574406">
-          <img class="featured-car-photo" src="assets/Audi-Q3-100.webp" alt="Audi Q3" loading="lazy">
-          <div class="vehicle-body">
-            <h3>Audi Q3</h3>
-            <p>Compact luxury SUV</p>
-            <div class="featured-rate"><strong class="featured-rental-price" data-days="4">Check current rates</strong></div>
-          </div>
-        </article>
-      </div>
-
-      <div class="center">
-        <a href="cars-2.html" class="btn-primary">See All Rentals</a>
-      </div>
+      </template>
     </section>
 
     <section class="section dark-section">
@@ -528,7 +504,7 @@
     </div>
   </footer>
 
-  <script src="script.js?v=20261201-fleet"></script>
+  <script src="script.js?v=cda306eb053b"></script>
 
 
 </body>

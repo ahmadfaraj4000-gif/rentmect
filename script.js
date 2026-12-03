@@ -69,7 +69,7 @@ document.addEventListener("DOMContentLoaded", function () {
   setupVehicleGalleries();
   setupReviewCarousel();
   loadAdminVehicleImages();
-  updateFeaturedRates();
+  setupAvailableCars();
   restoreBookingPreview();
   setupContactModal();
   window.syncVehicleAvailability?.();
@@ -281,25 +281,157 @@ async function fetchSitePromotions() {
   }
 }
 
-async function updateFeaturedRates() {
-  const cards = document.querySelectorAll(".featured-price-card[data-vehicle-id]");
-  if (!cards.length) return;
-  const ids = Array.from(cards, card => card.dataset.vehicleId);
-  const query = new URLSearchParams({ select: "id,daily_rate", published: "eq.true", id: `in.(${ids.join(",")})` });
-  try {
-    const response = await fetchWithDeadline(`${SITE_VEHICLES_API_URL}?${query}`, {
-      headers: { apikey: SITE_PROMOTIONS_ANON_KEY, Authorization: `Bearer ${SITE_PROMOTIONS_ANON_KEY}` },
-    });
-    if (!response.ok) return;
-    const rates = new Map((await response.json()).map(vehicle => [vehicle.id, Number(vehicle.daily_rate)]));
-    for (const card of cards) {
-      const price = card.querySelector(".featured-rental-price");
-      const rate = rates.get(card.dataset.vehicleId);
-      if (price && rate > 0) price.textContent = `From $${(rate * Number(price.dataset.days)).toFixed(0)} / ${price.dataset.days} days`;
+function showVehicleSkeletons(grid, count) {
+  grid.setAttribute("aria-busy", "true");
+  if (grid.firstElementChild?.classList.contains("vehicle-skeleton")) return;
+  const card = `<div class="vehicle-skeleton" aria-hidden="true">
+    <div class="skeleton-photo"></div>
+    <div class="skeleton-body">
+      <div class="skeleton-title"></div><div class="skeleton-detail"></div>
+      <div class="skeleton-price"></div><div class="skeleton-button"></div>
+    </div>
+  </div>`;
+  grid.innerHTML = card.repeat(count);
+}
+
+function setupAvailableCars() {
+  const section = document.getElementById("available-cars");
+  if (!section) return;
+  const grid = section.querySelector("[data-featured-grid]");
+  const tripLabel = section.querySelector("[data-featured-trip]");
+  const status = section.querySelector("[data-featured-status]");
+  const more = section.querySelector("[data-featured-more]");
+  const template = section.querySelector("template");
+  const headers = { apikey: SITE_PROMOTIONS_ANON_KEY, Authorization: `Bearer ${SITE_PROMOTIONS_ANON_KEY}` };
+  let currentKey;
+  let controller;
+  let timer;
+
+  function showState(message, label, href, loading = false) {
+    if (loading) showVehicleSkeletons(grid, 4);
+    else {
+      if (message) grid.replaceChildren();
+      grid.setAttribute("aria-busy", "false");
     }
-  } catch {
-    // Visitors can still check rates on the fleet page.
+    status.textContent = message;
+    status.hidden = !message;
+    more.textContent = label;
+    more.setAttribute("href", href);
   }
+
+  function buildCard(vehicle, days) {
+    const card = template.content.firstElementChild.cloneNode(true);
+    const name = vehicle.name.replace(/\s*#[\w]+\s*$/, "") || vehicle.name;
+    card.querySelector("h3").textContent = name;
+    const type = vehicle.vehicle_type || vehicle.brand || "";
+    card.querySelector("[data-featured-type]").textContent = type.toLowerCase() === "suv" ? "SUV" : type.charAt(0).toUpperCase() + type.slice(1);
+    const photo = card.querySelector("img");
+    if (vehicle.image_urls?.[0]) photo.src = vehicle.image_urls[0];
+    else photo.remove();
+    const price = Number(vehicle.daily_rate) * days;
+    card.querySelector(".featured-rental-price").textContent = price.toLocaleString("en-US", { style: "currency", currency: "USD" });
+    card.querySelector(".featured-rate span").textContent = `/ ${days} ${days === 1 ? "day" : "days"}`;
+    const link = card.querySelector("a");
+    link.href = `${ACTIVE_BOOKING_PAGE_PATH}?vehicle=${encodeURIComponent(vehicle.id)}`;
+    link.setAttribute("aria-label", `View and book ${vehicle.name}`);
+    return card;
+  }
+
+  async function refresh(trip, signal) {
+    const period = { p_pickup_date: trip.pickupDate, p_pickup_time: trip.pickupTime,
+      p_return_date: trip.returnDate, p_return_time: trip.returnTime };
+    async function getJson(url, options = {}) {
+      const response = await fetchWithDeadline(url, { headers, signal, ...options });
+      if (!response.ok) throw new Error("Fleet request failed");
+      return response.json();
+    }
+    const rpc = (name, params) => getJson(SITE_VEHICLES_API_URL.replace(/vehicles$/, "rpc/" + name), {
+      method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(params),
+    });
+    const query = new URLSearchParams({ select: "id,name,brand,model,vehicle_type,daily_rate,image_urls",
+      published: "eq.true", id: "neq.00000000-0000-4000-8000-000000000015", order: "daily_rate.asc.nullslast,name.asc" });
+    try {
+      const [vehicles, calendar, quote] = await Promise.all([
+        getJson(`${SITE_VEHICLES_API_URL}?${query}`),
+        rpc("get_admin_calendar_fleet_availability", period), rpc("get_booking_quote", { ...period, p_vehicle_id: null }),
+      ]);
+      if (signal.aborted) return;
+      if (!quote?.valid) {
+        showState(quote?.error || "Choose a valid rental period.", "Change dates", "#pickupDate");
+        return;
+      }
+      const available = new Map(calendar.map(row => [row.vehicle_id, row.available]));
+      if (vehicles.some(v => typeof available.get(v.id) !== "boolean") || !(quote.billable_days > 0)) throw new Error("Incomplete fleet response");
+      const pool = vehicles.filter(v => available.get(v.id) && v.daily_rate != null);
+      const chosen = [];
+      const models = new Set();
+      const types = new Set();
+      for (const variety of ["type", "model", "any"]) {
+        for (const vehicle of pool) {
+          const model = vehicle.name.replace(/\s*#\w+\s*$/, "").toLowerCase().trim();
+          const type = (vehicle.vehicle_type || "").toLowerCase().trim();
+          if (chosen.includes(vehicle) || (variety !== "any" && models.has(model)) || (variety === "type" && types.has(type))) continue;
+          chosen.push(vehicle);
+          models.add(model);
+          types.add(type);
+          if (chosen.length === 4) break;
+        }
+        if (chosen.length === 4) break;
+      }
+      grid.replaceChildren(...chosen.map(v => buildCard(v, quote.billable_days)));
+      if (chosen.length) showState("", "View All Rentals", ACTIVE_BOOKING_PAGE_PATH + "?available=1");
+      else showState("No cars are available for these dates.", "Change dates", "#pickupDate");
+    } catch {
+      if (!signal.aborted) showState("We couldn’t check live availability.", "Browse fleet", ACTIVE_BOOKING_PAGE_PATH);
+    }
+  }
+
+  window.syncVehicleAvailability = () => {
+    const trip = getCurrentBookingSelection();
+    const key = JSON.stringify(trip);
+    if (key === currentKey) return;
+    currentKey = key;
+    controller?.abort();
+    clearTimeout(timer);
+    grid.replaceChildren();
+    tripLabel.replaceChildren();
+    if (trip) {
+      const dates = new Intl.DateTimeFormat("en-US", {
+        month: "short", day: "numeric",
+        year: trip.pickupDate.slice(0, 4) === trip.returnDate.slice(0, 4) ? undefined : "numeric",
+      });
+      const pickup = new Date(trip.pickupDate + "T12:00");
+      const dropoff = new Date(trip.returnDate + "T12:00");
+      const range = pickup <= dropoff ? dates.formatRange(pickup, dropoff) : dates.format(pickup) + " – " + dates.format(dropoff);
+      const time = value => value.replace(":00 ", " ");
+      tripLabel.textContent = trip.pickupTime === trip.returnTime
+        ? `${range} · ${time(trip.pickupTime)} pickup and return`
+        : `${range} · ${time(trip.pickupTime)} pickup · ${time(trip.returnTime)} return`;
+    }
+    if (!trip) return showState("Choose pickup and return dates.", "Change dates", "#pickupDate");
+    controller = new AbortController();
+    showState("Checking availability…", "View All Rentals", ACTIVE_BOOKING_PAGE_PATH, true);
+    timer = setTimeout(() => refresh(trip, controller.signal), 180);
+  };
+
+  function prepareLink(event) {
+    const link = event.target.closest("a");
+    if (!link) return;
+    if (link.hash === "#pickupDate") {
+      event.preventDefault();
+      const picker = document.querySelector('[data-booking-date-button="pickup"]');
+      picker.focus();
+      picker.click();
+      return;
+    }
+    const target = new URL(link.href);
+    const selection = getCurrentBookingSelection();
+    if (!selection) return;
+    for (const [key, value] of Object.entries(selection)) target.searchParams.set(key, value);
+    link.href = window.RentMePublicTrip.createHandoff(target).href;
+  }
+  section.addEventListener("click", prepareLink);
+  section.addEventListener("auxclick", prepareLink);
 }
 
 async function loadAdminVehicleImages() {

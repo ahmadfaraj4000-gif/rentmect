@@ -315,8 +315,115 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 .site-v2 .featured-price-card .vehicle-body { display: flex; flex-direction: column; flex: 1; padding: 18px 20px; text-align: left; }
 .site-v2 .featured-price-card h3 { margin: 0; font-size: clamp(19px, 2vw, 24px); line-height: 1.2; }
 .site-v2 .featured-price-card p { margin: 6px 0 18px; font-size: 15px; line-height: 1.4; }
-.featured-rate { margin-top: auto; padding-top: 12px; border-top: 1px solid #d4ddd6; }
-.site-v2 .featured-rental-price { font-size: 15px; font-weight: 700; }
+/* Reserve the image and controls while live availability is pending. */
+.vehicle-skeleton { overflow: hidden; min-width: 0; border: 1px solid var(--v2-line); border-radius: 16px; background: white; }
+.skeleton-photo { aspect-ratio: 3 / 2; }
+.cars2-grid .skeleton-photo { aspect-ratio: 16 / 10; }
+.skeleton-body { padding: 18px; }
+.skeleton-photo, .skeleton-body > div { background: #e6eae7; }
+.skeleton-body > div { border-radius: 6px; }
+.skeleton-title { width: 64%; height: 21px; }
+.skeleton-detail { width: 44%; height: 12px; margin-top: 10px; }
+.skeleton-price { width: 50%; height: 22px; margin-top: 32px; }
+.cars2-grid .skeleton-price { margin-top: 90px; }
+.skeleton-body .skeleton-button { height: 44px; margin-top: 14px; border-radius: 999px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-photo, .skeleton-body > div {
+    background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 55%) 50%, transparent 70%);
+    background-size: 220% 100%;
+    animation: vehicle-loading 1.7s linear infinite;
+  }
+  @keyframes vehicle-loading { from { background-position: 120% 0; } to { background-position: -100% 0; } }
+}
+@media (max-width: 760px) {
+  .skeleton-body { padding: 12px 10px; }
+  .skeleton-title { height: 17px; }
+}
+
+#available-cars { padding-block: 28px 36px; }
+#available-cars .section-heading {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 12px;
+  max-width: none;
+  margin: 0 0 16px;
+  text-align: left;
+}
+#available-cars h2 { margin: 0; font-size: 24px; }
+#available-cars [data-featured-trip] { grid-column: 1; margin: 0; font-size: 14px; font-weight: 500; line-height: 1.4; }
+#available-cars [data-featured-more] { grid-column: 2; grid-row: 1 / 3; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; white-space: nowrap; }
+#available-cars .featured-rental-price { margin: 0; }
+.cars2-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cars2-card-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin: 1px 0 0;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid #d6dbd7;
+  background: #f1f2f0;
+  color: #5b655f;
+  font-size: 10px;
+  font-weight: 900;
+  box-shadow: none !important;
+  filter: none;
+  text-shadow: none;
+}
+
+.cars2-card-status.available {
+  background: var(--v2-olive);
+  border-color: var(--v2-olive);
+  color: white;
+}
+#available-cars .cars2-card-header h3 { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .cars2-card-header {
+    --title-line: 24px;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .cars2-card-header .cars2-card-status {
+    display: inline-grid;
+    place-items: center;
+    height: 20px;
+    margin: calc((var(--title-line) - 20px) / 2) 0 0;
+    padding: 0 6px;
+    font-weight: 650;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .cars2-card-status-label { text-box: trim-both cap alphabetic; }
+  #available-cars .cars2-card-header h3 { line-height: var(--title-line); }
+}
+#available-cars .featured-price-note { margin: 4px 0 0; color: var(--v2-copy); font-size: 13px; }
+#available-cars [data-featured-book] { margin-top: 14px; text-align: center; }
+
+@media (max-width: 760px) {
+  .site-v2.home-page .hero { min-height: auto; padding-block: 18px; margin-top: 10px; }
+  .site-v2.home-page .hero h1 { margin-bottom: 0; font-size: clamp(24px, 6vw, 32px); }
+  .site-v2.home-page .hero .availability-card { margin-top: 12px; }
+  #available-cars { padding-block: 18px 24px; }
+  #available-cars .section-heading { gap: 2px 8px; margin-bottom: 12px; }
+  #available-cars h2 { font-size: 20px; }
+  #available-cars [data-featured-more] { grid-row: 1; padding-inline: 12px; font-size: 13px; }
+  #available-cars [data-featured-trip] { grid-column: 1 / -1; font-size: 13px; }
+}
+.featured-rate { display: flex; align-items: baseline; gap: 6px; margin-top: auto; padding-top: 14px; border-top: 1px solid #d7ddd6; }
+.site-v2 .featured-rental-price { font-size: 25px; font-weight: 700; color: var(--v2-ink); }
+.featured-rate span { font-size: 13px; color: #58625d; }
+@media (max-width: 720px) {
+  .featured-rate { flex-wrap: wrap; column-gap: 4px; padding-top: 9px; }
+  .site-v2 .featured-rental-price { font-size: 21px; }
+  .featured-rate span { font-size: 12px; }
+}
 @media (min-width: 761px) {
   .site-v2 .site-header:has(nav) { display: grid; grid-template-columns: minmax(0,1fr); }
   .site-v2 .site-header:has(nav) > .logo-wrap, .site-v2 .site-header nav { grid-area: 1 / 1; }
@@ -433,6 +540,30 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 .site-v2 .sitemap-groups li > :is(a, button):focus-visible { outline: 2px solid #187044; outline-offset: 2px; }
 
 
+.floating-call { display: none; }
+@media (max-width: 760px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+  .site-header .rental-social .header-call, #mobile-navigation .rental-social .header-call { display: none; }
+  .floating-call:not([hidden]) {
+    position: fixed;
+    z-index: 90;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--consent-clearance, 0px));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border-radius: 999px;
+    background: #123d2a;
+    color: white;
+    text-decoration: none;
+    box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
+  }
+  .floating-call img { width: 21px; height: 21px; filter: brightness(0) invert(1); }
+  html.menu-visible .floating-call, body:is(.privacy-modal-open,.promo-modal-open,.modal-open,.booking-calendar-modal-open,.cars2-modal-open) .floating-call,
+  body:has(dialog[open], .contact-modal.open) .floating-call { display: none; }
+}
 .site-header .rental-social, #mobile-navigation .rental-social { display: flex; align-items: center; justify-content: center; gap: 2px; flex: none; }
 .site-header .rental-social a, #mobile-navigation .rental-social a { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; }
 .site-header .rental-social img, #mobile-navigation .rental-social img { display: block; width: 19px; height: 19px; max-width: none; object-fit: contain; }
@@ -440,11 +571,8 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 #mobile-navigation .rental-social a { width: 48px; min-height: 48px; }
 #mobile-navigation .rental-social img { width: 32px; height: 32px; }
 
-#mobile-navigation .menu-links nav a { text-decoration: none; text-underline-offset: .2em; text-decoration-thickness: 1px; text-decoration-skip-ink: auto; }
-#mobile-navigation .menu-links nav a:not(.menu-primary):hover { text-decoration: none; }
-@media (hover: hover) {
-  #mobile-navigation .menu-links nav a:not(.menu-primary):hover { text-decoration: underline; text-underline-offset: .2em; }
-}
+#mobile-navigation .menu-links nav a { text-decoration: none; }
+#mobile-navigation .menu-links nav a:not(.menu-primary):hover { color: #187044; }
 #mobile-navigation .menu-links nav .menu-primary:is(a,button) {
   display: inline-grid; place-items: center; justify-self: center; align-self: center;
   width: fit-content; max-width: 100%; min-height: 44px; box-sizing: border-box;
@@ -454,9 +582,33 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 }
 #mobile-navigation .menu-links nav .menu-primary:is(:hover,:active) { background: color-mix(in srgb, var(--v2-olive) 87%, black); }
 
-#mobile-navigation .menu-close { position:absolute; transform:translate(-50%,-50%); font-size:0; }
-#mobile-navigation .menu-close::before,#mobile-navigation .menu-close::after { content:""; position:absolute; width:25px; height:2px; background:var(--v2-ink); transform:rotate(45deg); }
-#mobile-navigation .menu-close::after { transform:rotate(-45deg); }
+#mobile-navigation .menu-close, .site-v2 .booking-calendar-close {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--v2-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+:is(.menu-close, .booking-calendar-close)::before,
+:is(.menu-close, .booking-calendar-close)::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 22px;
+  height: 2px;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+:is(.menu-close, .booking-calendar-close)::after { transform: translate(-50%, -50%) rotate(-45deg); }
+#mobile-navigation .menu-close:focus-visible, .site-v2 .booking-calendar-close:focus-visible {
+  outline: none;
+  background: #ededed;
+}
+#mobile-navigation.pointer-open .menu-close:focus { background: transparent; }
 .site-v2 .site-header:has(nav) { grid-template-columns:minmax(0,1fr) auto; }
 .site-header .rental-social { grid-column:2; }
 @media (max-width:760px), (orientation:landscape) and (max-height:540px) and (pointer:coarse) {
@@ -522,10 +674,6 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 #mobile-navigation[open] .rental-social { align-self: center; margin: clamp(12px, 2.8dvh, 24px) 0 0; padding: 0; }
 #mobile-navigation[open] .rental-social:empty { display: none; }
 #mobile-navigation[open] .menu-links nav > a:not(.menu-primary):focus-visible {
-  outline: none;
-  box-shadow: none;
-  text-decoration: underline;
-  text-decoration-color: var(--v2-olive-dark);
-  text-decoration-thickness: 2px;
-  text-underline-offset: .2em;
+  outline: 2px solid var(--v2-olive-dark);
+  outline-offset: -2px;
 }

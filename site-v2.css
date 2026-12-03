@@ -786,6 +786,12 @@
   background: #c5161d;
 }
 
+.site-v2.home-page :is(.dark-section .btn-primary, .cta-section .btn-light):is(:hover, :focus-visible) {
+  border-color: #000;
+  background: #fff;
+  color: #000 !important;
+}
+
 @media (max-width: 1000px) {
   .site-v2 .dark-section .split {
     grid-template-columns: 1fr;
@@ -1216,7 +1222,6 @@
   transform: none;
 }
 .menu-links nav a::before, .menu-links nav a::after { display: none; }
-.site-v2 .menu-links nav a:hover { text-decoration: underline; }
 .mobile-navigation :focus-visible, .site-v2 .mobile-menu-btn:focus-visible {
   outline: 3px solid var(--v2-olive-dark);
   outline-offset: 1px;

@@ -19,7 +19,7 @@ function setupMobileNavigation() {
   dialog.id = "mobile-navigation";
   dialog.className = "mobile-navigation";
   dialog.setAttribute("aria-label", "Site menu");
-  dialog.innerHTML = `<div class="menu-toolbar"><button type="button" class="menu-close" aria-label="Close navigation">×</button></div>
+  dialog.innerHTML = `<div class="menu-toolbar"><button type="button" class="menu-close" aria-label="Close navigation"></button></div>
     <div class="menu-scroll"><div class="menu-links"></div></div>`;
   const toolbar = dialog.querySelector(".menu-toolbar");
   const close = toolbar.querySelector("button");
@@ -45,10 +45,6 @@ function setupMobileNavigation() {
   }
   trigger.addEventListener("click", event => {
     dialog.classList.toggle("pointer-open", event.detail > 0);
-    const rect = trigger.getBoundingClientRect();
-    close.style.left = (rect.left + rect.width / 2) + "px";
-    close.style.top = (rect.top + rect.height / 2) + "px";
-    toolbar.style.height = header.getBoundingClientRect().bottom + "px";
     savedScrollY = window.scrollY;
     dialog.querySelector(".menu-links").append(nav);
     document.documentElement.classList.add("menu-visible");
@@ -78,8 +74,22 @@ function setupMobileNavigation() {
     }
   });
   const mobile = window.matchMedia("(max-width: 760px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse)");
+  const callButton = document.querySelector(".floating-call");
+  let lastScrollY = Math.max(0, window.scrollY);
+  function updateCallVisibility() {
+    const y = Math.max(0, window.scrollY);
+    if (Math.abs(y - lastScrollY) < 4 && y !== 0) return;
+    if (y !== lastScrollY) callButton.hidden = y < lastScrollY;
+    lastScrollY = y;
+  }
   function positionSocials() {
     dismiss();
+    if (callButton) {
+      window.removeEventListener("scroll", updateCallVisibility);
+      callButton.hidden = false;
+      lastScrollY = Math.max(0, window.scrollY);
+      if (mobile.matches) window.addEventListener("scroll", updateCallVisibility, { passive: true });
+    }
     const reserve = nav.querySelector(".nav-cta");
     if (!socials || !reserve) return;
     if (mobile.matches) trigger.before(socials);

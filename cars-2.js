@@ -82,7 +82,7 @@
     selectedId: "",
     filter: "all",
     search: "",
-    availableOnly: false,
+    availableOnly: url.searchParams.get("available") === "1",
     pricingDays: 3,
     checking: false,
     loading: true,
@@ -126,6 +126,9 @@
 
   async function initialize() {
     cacheElements();
+    elements.cars2AvailableOnly.classList.toggle("active", state.availableOnly);
+    elements.cars2AvailableOnly.setAttribute("aria-pressed", String(state.availableOnly));
+    showVehicleSkeletons(elements.cars2Grid, 6);
     populateTimeOptions();
     const bookingPolicyRequest = loadBookingPolicy();
     const vehicleRequest = fetchPublishedVehicles()
@@ -358,7 +361,7 @@
 
   async function loadVehicles(pendingRequest = null) {
     state.loading = true;
-    elements.cars2Grid.setAttribute("aria-busy", "true");
+    showVehicleSkeletons(elements.cars2Grid, 6);
     setStatus("Loading live fleet…");
     hideError(elements.cars2Error);
     try {
@@ -379,6 +382,7 @@
       state.loading = false;
       elements.cars2Grid.setAttribute("aria-busy", "false");
       setStatus("");
+      elements.cars2Grid.innerHTML = "";
       showFleetLoadFailure(error);
     }
   }
@@ -418,7 +422,11 @@
   }
 
   function renderVehicles() {
-    if (state.loading) return;
+    if (state.loading || state.checking) {
+      showVehicleSkeletons(elements.cars2Grid, 6);
+      setStatus(state.loading ? "Loading live fleet…" : "Checking live availability…");
+      return;
+    }
     const visible = state.vehicles.filter((vehicle) => {
       const result = state.availability.get(vehicle.id);
       const terms = [vehicle.name, vehicle.brand, vehicle.model, vehicle.vehicle_type].join(" ").toLowerCase();

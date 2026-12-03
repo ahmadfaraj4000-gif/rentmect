@@ -118,7 +118,7 @@
             <button type="button" data-calendar-action="previous" aria-label="Previous month">‹</button>
             <button type="button" data-calendar-action="next" aria-label="Next month">›</button>
           </div>
-          <button class="booking-calendar-close" type="button" data-calendar-action="close" aria-label="Close date picker">×</button>
+          <button class="booking-calendar-close" type="button" data-calendar-action="close" aria-label="Close date picker"></button>
         </div>
         <div class="booking-calendar-months" data-calendar-months></div>
         <div class="booking-calendar-actions">
