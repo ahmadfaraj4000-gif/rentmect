@@ -11,14 +11,14 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png?v=2" />
   <link rel="stylesheet" href="styles.css?v=20260816-calendar-picker-2" />
   <link rel="stylesheet" href="site-v2.css?v=20261201-sharednav" />
-  <link rel="stylesheet" href="cars-2.css?v=20261201-price-control" />
+  <link rel="stylesheet" href="cars-2.css?v=dea63fd33e24" />
   <link rel="stylesheet" href="booking-picker.css?v=20261201-dividers" />
   <script src="fleet-gallery-data.js" defer></script>
   <script src="script.js?v=20261201-fleet" defer></script>
-  <script src="cars-2.js?v=20261201-fleet-status" defer></script>
+  <script src="cars-2.js?v=dc3ca293c21b" defer></script>
   <script src="booking-picker.js?v=20260816-mobile-sheet-1" defer></script>
   <script src="mobile-navigation.js?v=78db235325e4" defer></script>
-  <link rel="stylesheet" href="public-finish.css?v=e48a563c9a0f">
+  <link rel="stylesheet" href="public-finish.css?v=922c73d0b098">
   <script src="public-preferences.js?v=20261201-fleet" defer></script>
 </head>
 <body class="site-v2 cars-v2-page">
@@ -51,7 +51,7 @@
   <div id="cars2PreviewHeader" class="cars2-preview-header" hidden>
     <div>
       <button id="cars2HeaderBack" class="cars2-header-back" type="button" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"></path></svg>
         Back to all vehicles
       </button>
     </div>
@@ -182,10 +182,10 @@
         <div id="cars2FeaturedFrame" class="cars2-featured-frame">
           <img id="cars2FeaturedImage" src="assets/Benz-CLS-AMG-550-224.webp" alt="" />
           <button id="cars2GalleryPrevious" class="cars2-gallery-arrow previous" type="button" aria-label="Show previous vehicle photo">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"></path></svg>
           </button>
           <button id="cars2GalleryNext" class="cars2-gallery-arrow next" type="button" aria-label="Show next vehicle photo">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"></path></svg>
           </button>
           <span id="cars2GalleryCounter" class="cars2-gallery-counter" aria-live="polite">1 / 5</span>
         </div>
@@ -302,6 +302,19 @@
       </div>
     </div>
   </footer>
+
+  <dialog id="cars2PhotoViewer" class="cars2-photo-viewer" aria-labelledby="cars2PhotoTitle" aria-describedby="cars2PhotoCount">
+    <header>
+      <h2 id="cars2PhotoTitle"></h2>
+      <span id="cars2PhotoCount"></span>
+      <form method="dialog">
+        <button type="submit" aria-label="Close enlarged photo" autofocus>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </form>
+    </header>
+    <img id="cars2ZoomedImage" alt="">
+  </dialog>
 
   <div id="cars2InsuranceModal" class="cars2-insurance-modal" role="dialog" aria-modal="true" aria-labelledby="cars2InsuranceModalTitle" hidden>
     <button class="cars2-insurance-modal-backdrop" type="button" data-insurance-close aria-label="Close insurance reminder"></button>

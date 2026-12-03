@@ -96,7 +96,8 @@
     "cars2SecurityDeposit", "cars2TotalDueToday", "cars2Under25Quote",
     "cars2Under25Rental", "cars2Under25Tax", "cars2Under25Deposit", "cars2Under25Total",
     "cars2BookVehicle", "cars2AvailabilityForm", "cars2CheckAvailability", "cars2TripSummary",
-    "cars2DetailError", "cars2InsuranceModal",
+    "cars2DetailError", "cars2InsuranceModal", "cars2PhotoViewer", "cars2ZoomedImage",
+    "cars2PhotoTitle", "cars2PhotoCount",
     "cars2InsuranceContinue", "cars2InsuranceReview",
   ];
   const elements = {};
@@ -203,6 +204,17 @@
       renderVehicles();
     });
     elements.cars2Grid.addEventListener("click", (event) => {
+      const zoom = event.target.closest(".cars2-photo-zoom");
+      if (zoom) {
+        const card = zoom.closest(".cars2-vehicle-card");
+        const photo = card.querySelector("[data-card-image]");
+        elements.cars2PhotoTitle.textContent = card.querySelector("h2").textContent;
+        elements.cars2PhotoCount.textContent = card.querySelector(".cars2-card-gallery-counter").textContent;
+        elements.cars2ZoomedImage.src = photo.src;
+        elements.cars2ZoomedImage.alt = photo.alt;
+        elements.cars2PhotoViewer.showModal();
+        return;
+      }
       const galleryButton = event.target.closest("[data-gallery-direction]");
       if (galleryButton) {
         slideCardImage(galleryButton.closest(".cars2-vehicle-card"), Number(galleryButton.dataset.galleryDirection));
@@ -429,10 +441,13 @@
         <div class="cars2-card-image">
           <img data-card-image src="${escapeHtml(images[0])}" alt="${escapeHtml(vehicle.name || "Rent Me CT vehicle")} photo 1 of ${images.length}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}'" />
           <button class="cars2-card-gallery-arrow previous" type="button" data-gallery-direction="-1" aria-label="Show previous photo of ${escapeHtml(vehicle.name || "vehicle")}">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
           </button>
           <button class="cars2-card-gallery-arrow next" type="button" data-gallery-direction="1" aria-label="Show next photo of ${escapeHtml(vehicle.name || "vehicle")}">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+          </button>
+          <button class="cars2-photo-zoom" type="button" aria-haspopup="dialog" aria-label="Enlarge photo of ${escapeHtml(vehicle.name || "vehicle")}" title="Enlarge photo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5.5 5.5M7 10h6m-3-3v6"/></svg>
           </button>
           <span class="cars2-card-gallery-counter" aria-live="polite">1 / ${images.length}</span>
         </div>
