@@ -603,7 +603,8 @@
   border: 1px solid rgba(18, 61, 42, .18);
   border-radius: 50%;
   background: rgba(255, 255, 255, .94);
-  color: var(--cars2-olive);
+  color: var(--v2-ink);
+  -webkit-tap-highlight-color: transparent;
   box-shadow: 0 5px 18px rgba(10, 25, 16, .14);
   cursor: pointer;
   animation: none;
@@ -622,11 +623,12 @@
 
 .cars2-card-gallery-arrow svg,
 .cars2-gallery-arrow svg {
-  width: 21px;
-  height: 21px;
+  display: block;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -635,7 +637,8 @@
 .cars2-card-gallery-arrow:focus-visible,
 .cars2-gallery-arrow:hover,
 .cars2-gallery-arrow:focus-visible {
-  border-color: var(--cars2-olive);
+  border-color: var(--v2-ink);
+  -webkit-tap-highlight-color: transparent;
   background: #fff;
 }
 
@@ -654,6 +657,113 @@
   font-size: 11px;
   font-weight: 800;
   line-height: 1;
+}
+
+.cars2-photo-zoom {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: white;
+  color: var(--cars2-olive);
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.site-v2 .cars2-photo-zoom:focus-visible {
+  outline: none;
+  background: var(--cars2-olive);
+  color: white;
+}
+
+.cars2-photo-zoom svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.cars2-photo-viewer {
+  margin: auto;
+  width: min(1100px, calc(100vw - 16px));
+  max-width: none;
+  padding: 0;
+  border: 1px solid var(--cars2-line);
+  border-radius: 16px;
+  background: var(--v2-canvas);
+  box-shadow: 0 20px 80px rgb(5 26 15 / 35%);
+  font-family: inherit;
+}
+
+.cars2-photo-viewer::backdrop { background: rgb(8 25 17 / 84%); }
+body:has(.cars2-photo-viewer[open]) { overflow: hidden; }
+.cars2-photo-viewer header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 16px;
+  border-bottom: 1px solid var(--v2-line);
+  background: var(--v2-surface);
+  color: var(--v2-ink);
+}
+
+.cars2-photo-viewer h2 {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(16px, 2vw, 22px);
+  line-height: 1.2;
+}
+
+.cars2-viewer-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-top: 1px solid var(--v2-line);
+  background: var(--v2-surface);
+  color: var(--v2-ink);
+}
+
+.cars2-viewer-controls span {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid var(--v2-line);
+  border-radius: 999px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cars2-photo-viewer form { margin: 0 0 0 auto; }
+.cars2-photo-viewer button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .cars2-photo-viewer button:hover { background: #f2f2f2; }
+}
+.cars2-photo-viewer button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.cars2-photo-viewer button:active { background: #e5e5e5; }
+.cars2-photo-viewer img {
+  display: block;
+  width: 100%;
+  max-height: calc(100dvh - 144px);
+  object-fit: contain;
 }
 
 .cars2-card-body {
@@ -1323,6 +1433,83 @@ body.cars2-modal-open {
 }
 
 @media (max-width: 720px) {
+  .cars2-card-image,
+  .cars2-featured-frame {
+    display: grid;
+    grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr);
+    align-items: center;
+    aspect-ratio: auto;
+    background: white;
+  }
+
+  .cars2-card-image {
+    grid-template-columns: 1fr min(44px, 22%) auto min(44px, 22%) 1fr;
+  }
+
+  .cars2-photo-zoom {
+    position: static;
+    grid-area: 2 / 5;
+    justify-self: end;
+    width: min(100%, 44px);
+    height: 44px;
+    border: 0;
+  }
+
+  :is(.cars2-card-image, .cars2-featured-frame) > img {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: contain;
+    background: #e9ece8;
+  }
+
+  .cars-v2-page :is(.cars2-card-gallery-arrow, .cars2-gallery-arrow) {
+    position: static;
+    grid-row: 2;
+    width: 44px;
+    height: 44px;
+    transform: none;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .cars-v2-page :is(.cars2-card-gallery-arrow, .cars2-gallery-arrow):active { background: #e5e5e5; }
+  .cars-v2-page :is(.cars2-card-gallery-arrow, .cars2-gallery-arrow):focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+
+  :is(.cars2-card-gallery-arrow, .cars2-gallery-arrow).previous {
+    grid-column: 1;
+    justify-self: end;
+  }
+
+  :is(.cars2-card-gallery-arrow, .cars2-gallery-arrow).next {
+    grid-column: 3;
+    justify-self: start;
+  }
+
+  :is(.cars2-card-gallery-arrow, .cars2-gallery-arrow) svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .cars2-card-gallery-counter,
+  .cars2-gallery-counter {
+    position: static;
+    grid-area: 2 / 2;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cars2-card-image .cars2-card-gallery-arrow { width: 100%; }
+  .cars2-card-image .previous { grid-column: 2; }
+  .cars2-card-image .cars2-card-gallery-counter { grid-column: 3; }
+  .cars2-card-image .next { grid-column: 4; }
+
   .cars2-preview-header > div {
     width: min(100% - 24px, 1240px);
   }
