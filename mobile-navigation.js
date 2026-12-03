@@ -74,26 +74,20 @@ function setupMobileNavigation() {
     }
   });
   const mobile = window.matchMedia("(max-width: 760px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse)");
-  const callButton = document.querySelector(".floating-call");
-  let lastScrollY = Math.max(0, window.scrollY);
-  function updateCallVisibility() {
-    const y = Math.max(0, window.scrollY);
-    if (Math.abs(y - lastScrollY) < 4 && y !== 0) return;
-    if (y !== lastScrollY) callButton.hidden = y < lastScrollY;
-    lastScrollY = y;
-  }
+  const actions = document.createElement("div");
+  actions.className = "header-actions";
+  const reserve = nav.querySelector(".nav-cta");
   function positionSocials() {
     dismiss();
-    if (callButton) {
-      window.removeEventListener("scroll", updateCallVisibility);
-      callButton.hidden = false;
-      lastScrollY = Math.max(0, window.scrollY);
-      if (mobile.matches) window.addEventListener("scroll", updateCallVisibility, { passive: true });
-    }
-    const reserve = nav.querySelector(".nav-cta");
     if (!socials || !reserve) return;
-    if (mobile.matches) trigger.before(socials);
-    else reserve.before(socials);
+    if (mobile.matches) {
+      trigger.before(socials);
+      nav.append(reserve);
+      actions.remove();
+    } else {
+      actions.append(socials, reserve);
+      header.append(actions);
+    }
   }
   positionSocials();
   mobile.addEventListener("change", positionSocials);

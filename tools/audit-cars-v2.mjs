@@ -22,15 +22,15 @@ const publicV2Pages = [
   'ftc-disclosure.html',
 ];
 
-const hasCallButtons = source => ['header-call', 'floating-call'].every(name =>
-  source.includes(`class="${name}" href="tel:+18605586031"`)) && !source.includes('class="top-bar"');
+const hasHeaderCall = source => source.includes('<div class="rental-social"><a class="header-call" href="tel:+18605586031"') &&
+  !source.includes('class="floating-call"') && !source.includes('class="top-bar"');
 
 for (const page of publicV2Pages) {
   const source = read(page);
   check(`${page} loads the scoped V2 stylesheet`, source.includes('href="site-v2.css"'));
   check(`${page} opts into the scoped V2 theme`, /<body[^>]*class="[^"]*\bsite-v2\b/.test(source));
   check(`${page} has balanced navigation tags`, count(source, /<nav(?:\s|>)/g) === count(source, /<\/nav>/g));
-  check(`${page} includes desktop and mobile call buttons`, hasCallButtons(source));
+  check(`${page} includes the call icon with the social links`, hasHeaderCall(source));
 }
 
 const productionCars = read('cars.html');
@@ -82,8 +82,8 @@ check('Wheelbase redesign uses the exact olive and organized three-column cards'
   && read('cars-wheelbase-v2.css').includes('padding: 0')
   && read('cars-wheelbase-v2.css').includes('transition: none')
   && read('cars-wheelbase-v2.css').includes('animation: none'));
-check('Cars-2 and the landing page include desktop and mobile call buttons',
-  hasCallButtons(cars2Html) && hasCallButtons(read('landing-page.html')));
+check('Cars-2 and the landing page include the call icon with the social links',
+  hasHeaderCall(cars2Html) && hasHeaderCall(read('landing-page.html')));
 check('Wheelbase backup stays excluded from search indexing',
   wheelbaseBackup.includes('name="robots" content="noindex, nofollow"'));
 check('Cars-2 is isolated from Wheelbase checkout', !/wheelbase-widget|wheelbase\.pro\/rentals/i.test(cars2Html + cars2Js));
@@ -131,7 +131,7 @@ check('Pickup and return choices use the requested half-hour windows',
 check('Homepage features use a balanced two-column grid', /\.site-v2 \.feature-grid\s*\{\s*grid-template-columns: repeat\(2,/m.test(read('site-v2.css')));
 check('Homepage reviews use one balanced three-column row', /\.site-v2 \.review-grid\s*\{\s*grid-template-columns: repeat\(3,/m.test(read('site-v2.css')));
 check('Homepage removes the childlike explanation-card section', !home.includes('intro-section') && !home.includes('Wheelbase Checkout') && !home.includes('Clear Rental Terms'));
-check('Homepage provides desktop and mobile call buttons', hasCallButtons(home));
+check('Homepage provides the call icon with the social links', hasHeaderCall(home));
 check('Homepage keeps the Contact action in navigation',
   home.includes('data-contact-modal>Contact</a>'));
 check('Contact modal retains both business phone numbers',
