@@ -22,13 +22,15 @@ const publicV2Pages = [
   'ftc-disclosure.html',
 ];
 
+const hasCallButtons = source => ['header-call', 'floating-call'].every(name =>
+  source.includes(`class="${name}" href="tel:+18605586031"`)) && !source.includes('class="top-bar"');
+
 for (const page of publicV2Pages) {
   const source = read(page);
   check(`${page} loads the scoped V2 stylesheet`, source.includes('href="site-v2.css"'));
   check(`${page} opts into the scoped V2 theme`, /<body[^>]*class="[^"]*\bsite-v2\b/.test(source));
   check(`${page} has balanced navigation tags`, count(source, /<nav(?:\s|>)/g) === count(source, /<\/nav>/g));
-  check(`${page} includes the olive phone banner`,
-    source.includes('class="top-bar"') && source.includes('href="tel:+18605586031"'));
+  check(`${page} includes desktop and mobile call buttons`, hasCallButtons(source));
 }
 
 const productionCars = read('cars.html');
@@ -80,15 +82,8 @@ check('Wheelbase redesign uses the exact olive and organized three-column cards'
   && read('cars-wheelbase-v2.css').includes('padding: 0')
   && read('cars-wheelbase-v2.css').includes('transition: none')
   && read('cars-wheelbase-v2.css').includes('animation: none'));
-check('Cars-2 and the standalone landing page include the olive phone banner',
-  cars2Html.includes('class="top-bar"')
-  && cars2Html.includes('href="tel:+18605586031"')
-  && read('landing-page.html').includes('class="phone-banner"')
-  && read('landing-page.html').includes('href="tel:+18605586031"'));
-check('Public phone banner is visible and uses the exact olive',
-  read('site-v2.css').includes('.site-v2 .top-bar')
-  && read('site-v2.css').includes('background: var(--v2-olive)')
-  && !/\.site-v2 \.top-bar\s*\{\s*display:\s*none/m.test(read('site-v2.css')));
+check('Cars-2 and the landing page include desktop and mobile call buttons',
+  hasCallButtons(cars2Html) && hasCallButtons(read('landing-page.html')));
 check('Wheelbase backup stays excluded from search indexing',
   wheelbaseBackup.includes('name="robots" content="noindex, nofollow"'));
 check('Cars-2 is isolated from Wheelbase checkout', !/wheelbase-widget|wheelbase\.pro\/rentals/i.test(cars2Html + cars2Js));
@@ -136,10 +131,7 @@ check('Pickup and return choices use the requested half-hour windows',
 check('Homepage features use a balanced two-column grid', /\.site-v2 \.feature-grid\s*\{\s*grid-template-columns: repeat\(2,/m.test(read('site-v2.css')));
 check('Homepage reviews use one balanced three-column row', /\.site-v2 \.review-grid\s*\{\s*grid-template-columns: repeat\(3,/m.test(read('site-v2.css')));
 check('Homepage removes the childlike explanation-card section', !home.includes('intro-section') && !home.includes('Wheelbase Checkout') && !home.includes('Clear Rental Terms'));
-check('Homepage keeps the 860 number in the olive banner only',
-  home.includes('class="top-bar"')
-  && home.includes('>860-558-6031</a>')
-  && !home.includes('class="header-phone"'));
+check('Homepage provides desktop and mobile call buttons', hasCallButtons(home));
 check('Homepage keeps the Contact action in navigation',
   home.includes('data-contact-modal>Contact</a>'));
 check('Contact modal retains both business phone numbers',

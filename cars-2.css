@@ -773,30 +773,7 @@ body:has(.cars2-photo-viewer[open]) { overflow: hidden; }
   padding: 19px;
 }
 
-.cars2-card-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.cars2-card-status {
-  display: inline-flex;
-  flex: 0 0 auto;
-  margin: 1px 0 0;
-  padding: 6px 11px;
-  border-radius: 999px;
-  border: 1px solid #d6dbd7;
-  background: #f1f2f0;
-  color: #5b655f;
-  font-size: 10px;
-  font-weight: 900;
-  box-shadow: none !important;
-  filter: none;
-  text-shadow: none;
-}
-
-.cars2-card-status.available, .cars2-availability.available {
+.cars2-availability.available {
   background: var(--cars2-olive);
   border-color: var(--cars2-olive);
   color: white;
@@ -1636,22 +1613,6 @@ body.cars2-modal-open {
     gap: 10px;
   }
   .cars2-card-body { padding: 12px; }
-  .cars2-card-header {
-    --title-line: 24px;
-    align-items: flex-start;
-    gap: 4px;
-  }
-  .cars2-card-header .cars2-card-status {
-    display: inline-grid;
-    place-items: center;
-    height: 20px;
-    margin: calc((var(--title-line) - 20px) / 2) 0 0;
-    padding: 0 6px;
-    font-weight: 650;
-    line-height: 1;
-    white-space: nowrap;
-  }
-  .cars2-card-status-label { text-box: trim-both cap alphabetic; }
   .site-v2 .cars2-card-body .cars2-card-header h2 {
     font-size: clamp(16px, 4vw, 21px);
     line-height: var(--title-line);
