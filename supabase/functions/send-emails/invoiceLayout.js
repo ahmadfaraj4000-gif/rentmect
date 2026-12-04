@@ -26,8 +26,37 @@ function table(title, rows, amount = 'Amount') {
     table: { headerRows: 1, widths: ['*', 'auto'], body: [header, ...rows] } }];
 }
 
+// Standard invoice excerpts from rentmect-master-v2026-12-01-extensions and its rental addendum.
+const standardPolicies = {
+  "cancellation": "Contact Rent Me CT before pickup for cancellation or schedule changes.",
+  "mileage": "250 miles/day included; excess mileage $0.35/mile",
+  "roadRules": [
+    "The Vehicle shall not be used:",
+    "• By any unauthorized driver",
+    "• While under the influence of alcohol or drugs",
+    "• For racing or speed contests",
+    "• For towing or pushing another vehicle",
+    "• For rideshare or delivery services unless authorized",
+    "• For any illegal activity",
+    "• Outside permitted geographic areas",
+    "No driver is permitted to operate the Vehicle at speeds exceeding ninety (90) miles per hour.",
+    "Smoking is strictly prohibited in the Vehicle.",
+    "Renter agrees to return the Vehicle with the same fuel level provided at the commencement of the Rental Period.",
+    "Renter agrees to return the Vehicle in reasonably clean condition, excluding ordinary wear and minor debris associated with normal use.",
+    "Renter must immediately notify Company of any accident, collision, theft, or damage involving the Vehicle.",
+    "Renter shall be responsible for all violations, tickets, and toll charges incurred during the Rental Period."
+  ],
+  "fees": [
+    "Renter shall be responsible for the actual fuel cost in addition to a $20 refueling service fee.",
+    "Evidence of smoking, including odor, ash, or residue, shall result in a cleaning and remediation fee ranging from $200 to $2,000.",
+    "If the Vehicle is returned excessively dirty, stained, muddy, contains excessive trash, pet hair, strong odors, bodily fluids, sand, smoke residue, or otherwise requires abnormal cleaning or detailing beyond standard turnover preparation, Company reserves the right to charge an excessive cleaning fee of $80 or more depending upon the condition of the Vehicle and the extent of cleaning required.",
+    "If Renter requests return drop-off transportation, an additional $30 fee shall apply."
+  ]
+};
+
 function snapshotField(snapshot, key) {
-  const value = snapshot.split('\n').find(line => line.startsWith(key + ':'))?.slice(key.length + 1).trim();
+  const prefix = key.toLowerCase() + ':';
+  const value = snapshot.split('\n').map(line => line.trim()).find(line => line.toLowerCase().startsWith(prefix))?.slice(prefix.length).trim();
   return value && !/^(pending|[_$\s]+)$/i.test(value) ? value : '';
 }
 
@@ -100,16 +129,18 @@ export function invoiceDefinition(statement, rental, reference, data, context) {
   if (deposit) left.push(caption('SECURITY DEPOSIT'), 'On invoice  ' + deposit.amount,
     ...[rental.deposit_status && ('Status  ' + rental.deposit_status.replaceAll('_', ' ')),
       Number(rental.deposit_released_amount) > 0 && ('Returned  ' + money(rental.deposit_released_amount))].filter(Boolean));
-  const policy = (title, paragraphs) => {
-    const values = paragraphs.filter(Boolean);
-    if (values.length) left.push(caption(title), ...values.map(text => ({text, fontSize:8.5, margin:[0,0,0,2]})));
+  const policy = (title, paragraphs, fallback) => {
+    const signed = paragraphs.filter(Boolean);
+    const values = signed.length ? signed : fallback;
+    left.push(caption(signed.length ? title : title + ' · STANDARD POLICY'),
+      ...values.map(text => ({text, fontSize:8.5, margin:[0,0,0,2]})));
   };
   const lines = snapshot.split(/\r?\n/).map(line => line.trim());
   const clause = pattern => lines.find(line => pattern.test(line));
-  policy('CANCELLATION', [field('Cancellation Terms') || field('Cancellation Policy')]);
+  policy('CANCELLATION', [field('Cancellation Terms') || field('Cancellation Policy')], [standardPolicies.cancellation]);
   policy('MILEAGE & FEES', [field('Mileage Policy') || [
     clause(/^Mileage: /i), clause(/^Excess mileage shall be charged/i)
-  ].filter(Boolean).join(' ')]);
+  ].filter(Boolean).join(' ')], [standardPolicies.mileage]);
   const restrictionsStart = lines.findIndex(line => /^The Vehicle shall not be used:$/i.test(line));
   const restrictions = [];
   if (restrictionsStart >= 0) {
@@ -126,10 +157,7 @@ export function invoiceDefinition(statement, rental, reference, data, context) {
     clause(/^Renter agrees to return the Vehicle in reasonably clean condition/i),
     clause(/^Renter must immediately notify Company of any accident/i),
     clause(/^Renter shall be responsible for all violations, tickets, and toll charges/i)
-  ]);
-  if (!restrictions.length && !field('Mileage Policy') && !field('Cancellation Terms') && /^Signed on paper/i.test(snapshot)) {
-    left.push(caption('RENTAL POLICIES'), 'See the signed paper agreement for cancellation, mileage, and driving rules.');
-  }
+  ], standardPolicies.roadRules);
   const rentalRows = [];
   for (const [label, value] of [['Young driver fee', rental.under_25_markup_amount],
     ['Promotion discount', -Number(rental.discount_amount)], ['Reservation discount', -Number(rental.manual_discount_amount)]]) {
@@ -162,8 +190,14 @@ export function invoiceDefinition(statement, rental, reference, data, context) {
     [/cleaning/i, /^If the Vehicle is returned excessively dirty/i],
     [/drop.off transportation/i, /^If Renter requests return drop-off transportation/i],
     [/speeding/i, /^Excessive Speeding Fee: /i]
-  ].filter(([applies]) => applies.test(feeNames)).map(([,pattern]) => clause(pattern)).filter(Boolean);
-  if (feeTerms.length) right.push(caption('AGREEMENT FEE TERMS'), ...feeTerms.map(text => ({text,fontSize:8,color:muted})));
+  ].filter(([applies]) => applies.test(feeNames));
+  for (const [heading, terms] of [
+    ['AGREEMENT FEE TERMS', feeTerms.map(([,pattern]) => clause(pattern))],
+    ['STANDARD FEE TERMS', feeTerms.filter(([,pattern]) => !clause(pattern)).map(([,pattern]) => standardPolicies.fees.find(text => pattern.test(text)))],
+  ]) {
+    const copy = terms.filter(Boolean);
+    if (copy.length) right.push(caption(heading), ...copy.map(text => ({text,fontSize:8,color:muted})));
+  }
   const flow = [];
   const transactionRows = payments.map(p => row([dateLabel(p.receivedDate || p.date), p.label, p.status?.replaceAll('_',' ')].filter(Boolean).join(' · '), money(p.amount)));
   right.push(...table('Transaction history', transactionRows));
