@@ -11,11 +11,11 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png?v=2" />
   <link rel="stylesheet" href="styles.css?v=20260816-calendar-picker-2" />
   <link rel="stylesheet" href="site-v2.css?v=f363f0b27029" />
-  <link rel="stylesheet" href="cars-2.css?v=3dae54a4ff88" />
+  <link rel="stylesheet" href="cars-2.css?v=c312162d6de2" />
   <link rel="stylesheet" href="booking-picker.css?v=c179accd33fc" />
   <script src="fleet-gallery-data.js" defer></script>
   <script src="script.js?v=cda306eb053b" defer></script>
-  <script src="cars-2.js?v=01b19300b458" defer></script>
+  <script src="cars-2.js?v=3610546a8070" defer></script>
   <script src="booking-picker.js?v=8dc9121b4fb7" defer></script>
   <script src="mobile-navigation.js?v=a97574375df9" defer></script>
   <link rel="stylesheet" href="public-finish.css?v=2b8b4be60ec0">
@@ -243,9 +243,9 @@
           </div>
           <div class="cars2-checkout-insurance-note">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.7 2.9 8.4 7 10 4.1-1.6 7-5.3 7-10V6l-7-3Z"></path><path d="m9 12 2 2 4-4"></path></svg>
-            <span><strong>Insurance required.</strong> You must provide acceptable coverage before vehicle pickup.</span>
+            <span id="cars2InsuranceNotice"><strong>Insurance required.</strong> By starting checkout, you acknowledge that Rent Me CT must verify your personal auto insurance or eligible third-party coverage before pickup. <button id="cars2InsuranceReview" type="button" class="cars2-insurance-link">Review insurance options</button></span>
           </div>
-          <button id="cars2BookVehicle" class="cars2-book-button" type="button" disabled>Checking dates…</button>
+          <button aria-describedby="cars2InsuranceNotice" id="cars2BookVehicle" class="cars2-book-button" type="button" disabled>Checking dates…</button>
           <p class="cars2-secure-note">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.7 2.9 8.4 7 10 4.1-1.6 7-5.3 7-10V6l-7-3Z"></path><path d="m9 12 2 2 4-4"></path></svg>
             A final availability check runs before your checkout hold is created.
@@ -323,20 +323,5 @@
     </div>
   </dialog>
 
-  <div id="cars2InsuranceModal" class="cars2-insurance-modal" role="dialog" aria-modal="true" aria-labelledby="cars2InsuranceModalTitle" hidden>
-    <button class="cars2-insurance-modal-backdrop" type="button" data-insurance-close aria-label="Close insurance reminder"></button>
-    <div class="cars2-insurance-modal-panel">
-      <button class="cars2-insurance-modal-close" type="button" data-insurance-close aria-label="Close insurance reminder">×</button>
-      <h2 id="cars2InsuranceModalTitle">Valid insurance is required.</h2>
-      <p>
-        You may use active personal auto insurance or eligible third-party rental coverage.
-        Rent Me CT must verify acceptable coverage before the vehicle can be released.
-      </p>
-      <div class="cars2-insurance-modal-actions">
-        <button id="cars2InsuranceContinue" class="cars2-book-button" type="button">I understand — start checkout</button>
-        <button id="cars2InsuranceReview" class="cars2-insurance-review-button" type="button">Review insurance options</button>
-      </div>
-    </div>
-  </div>
 </body>
 </html>
