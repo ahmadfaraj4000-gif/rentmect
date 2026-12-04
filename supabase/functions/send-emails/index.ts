@@ -1,4 +1,5 @@
 import { agreementLogo } from "../_shared/agreementLogo.js";
+import { reservationEmail } from "./reservationDetails.js";
 import { invoiceAttachment } from "./invoiceAttachment.ts";
 import { balanceBreakdown, balanceHtml, balanceText } from "./balanceLayout.js";
 import { agreementCopy } from "../_shared/agreementCopy.js";
@@ -68,18 +69,31 @@ function emailShell(content: string, preheader = "", marketing = false) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Rent Me CT</title><style>.rentmect-email-content h1,.rentmect-email-content h2{color:#123d2b}.rentmect-email-content a{color:#0b6b3a;font-weight:700}.rentmect-email-content p{margin-top:0}.rentmect-email-content strong{color:#17211c}</style></head><body style="margin:0;background:#f3f5f4;font-family:Arial,sans-serif;color:#17211c"><div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f5f4;padding:24px 12px"><tr><td align="center"><table role="presentation" width="620" cellspacing="0" cellpadding="0" style="max-width:620px;width:100%;background:#fff;border:1px solid #dce3df;border-top:6px solid #d71920;border-radius:12px;overflow:hidden"><tr><td align="center" style="padding:18px 28px;background:#fff;border-bottom:4px solid #0b6b3a"><img src="${escapeHtml(emailLogoUrl)}" width="180" height="63" alt="Rent Me CT" style="display:block;width:180px;height:auto;max-width:100%;border:0;outline:none;text-decoration:none"><div style="display:none;color:#123d2b;font-size:20px;font-weight:800">Rent Me CT</div></td></tr><tr><td class="rentmect-email-content" style="padding:30px 28px;line-height:1.6">${content}<hr style="border:0;border-top:1px solid #dce3df;margin:28px 0 18px"><p style="margin:0;font-size:12px;color:#6e7a74">Rent Me CT · 12 Holmes Circle, Farmington, CT</p>${unsubscribe}</td></tr></table></td></tr></table></body></html>`;
 }
 
-function renderTransactionalHtml(template: { html_body: unknown; preheader?: unknown }, variables: Json, breakdown?: ReturnType<typeof balanceBreakdown>) {
+function renderTransactionalHtml(template: { html_body: unknown; preheader?: unknown }, variables: Json, breakdown?: ReturnType<typeof balanceBreakdown>, details = "") {
   const body = sanitizeTemplateHtml(template.html_body);
   // Substitute only the trusted layout. Customer-provided values are escaped inside balanceHtml.
   const html = breakdown ? body.split(/<pre\b[^>]*>\s*{{\s*statement\s*}}\s*<\/pre>|{{\s*statement\s*}}/gi)
     .map(part => render(part, variables)).join(balanceHtml(breakdown, escapeHtml)) : render(body, variables);
-  return emailShell(html, render(template.preheader, variables));
+  return emailShell(details + html, render(template.preheader, variables));
+}
+
+const rentalEmailSelect = "*,vehicles(*),profiles!rentals_user_id_profiles_fkey(full_name,email,phone)";
+async function emailRental(id: string, owner?: string) {
+  let query = adminClient!.from("rentals").select(rentalEmailSelect).eq("id",id);
+  if (owner) query = query.eq("user_id",owner);
+  const { data,error } = await query.single();
+  if (error) throw error;
+  return data;
+}
+
+function financialEmail(...parts: unknown[]) {
+  return /balance|payment|receipt|deposit|refund|credit|invoice|charge|billing|amount due|discount|surcharge|amendment|extension|collection|fee|toll/i.test(parts.join(" "));
 }
 
 async function previewRentalBalance(req: Request) {
   const authorization = req.headers.get("Authorization");
   if (!authorization) return json({ error: "Sign in to preview the email." }, 401);
-  const { rentalId } = await req.json();
+  const { rentalId, includeInvoice } = await req.json();
   const caller = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
@@ -90,10 +104,17 @@ async function previewRentalBalance(req: Request) {
     .select("html_body,preheader").eq("template_key", "renter_balance_statement").eq("enabled", true).single();
   if (templateError) return json({ error: "The rental balance email template is unavailable." }, 409);
   const breakdown = balanceBreakdown(statement.statement);
-  return json({ statement, breakdown, html: renderTransactionalHtml(template, {
+  const rental = await emailRental(rentalId);
+  const details = reservationEmail(rental, escapeHtml);
+  let file;
+  if (includeInvoice) {
+    await requireAdmin(req);
+    file = await invoiceAttachment(adminClient!,rental,statement);
+  }
+  return json({ statement, breakdown, ...file, html: renderTransactionalHtml(template, {
     statement: statement.statement,
     manage_booking_url: "https://login.rentmect.com/?billing=1&statement=" + rentalId,
-  }, breakdown) });
+  }, breakdown, details.html) });
 }
 
 async function requireAdmin(req: Request, permissionKey?: string) {
@@ -192,14 +213,18 @@ async function processOutbox(limit = 25, balanceJobId?: string) {
       const variables = job.payload || {};
       const subject = render(template.subject, variables);
       const breakdown = job.email_type === "renter_balance_statement" ? balanceBreakdown(variables.statement) : undefined;
-      const html = renderTransactionalHtml(template, variables, breakdown);
+      const financial = financialEmail(job.email_type, template.template_key, template.subject, template.text_body);
+      const rental = financial && job.rental_id ? await emailRental(job.rental_id, job.user_id) : null;
+      if (rental && String(rental.profiles?.email || rental.customer_email_snapshot || "").trim().toLowerCase() !== String(job.recipient_email).trim().toLowerCase()) throw Error("Rental recipient changed. Review the queued email.");
+      const details = reservationEmail(rental,escapeHtml);
+      const html = renderTransactionalHtml(template, variables, breakdown, details.html);
       const text = breakdown ? String(template.text_body || "{{statement}}").replace(/{{\s*(\w+)\s*}}/g, (_, key) => key === "statement" ? balanceText(breakdown) : String(variables[key] ?? "")) : render(template.text_body || template.subject, variables);
       messageId = await sendMail({
         to: job.recipient_email,
         toName: job.recipient_name,
         subject,
         html,
-        text,
+        text: details.text + text,
         customArgs: { outbox_id: job.id, rental_id: job.rental_id || "", email_type: job.email_type },
       });
     } catch (error) {
@@ -440,7 +465,7 @@ async function handleCustomerEmail(req: Request) {
   if (custom && (!bodyText || bodyText.length > 5000)) return json({error:"Enter a message of 1 to 5,000 characters."},400);
   let rental: Record<string, unknown> | null = null;
   if (rentalId) {
-    const rentalResult = await adminClient!.from("rentals").select("id,user_id,merchant_reservation_number,agreement_signed,pickup_date,pickup_time,return_date,return_time,vehicles(name)").eq("id", rentalId).eq("user_id", customerId).single();
+    const rentalResult = await adminClient!.from("rentals").select(rentalEmailSelect).eq("id", rentalId).eq("user_id", customerId).single();
     if (rentalResult.error) return json({ error: "The selected rental does not belong to this customer." }, 400);
     rental = rentalResult.data;
   }
@@ -507,6 +532,10 @@ async function handleCustomerEmail(req: Request) {
   };
   const collection = await allocatedPaymentMessage(adminClient, String(payload.paymentReceiptId || ''), rentalId, customerId);
   const subject = collection ? `Rent Me CT payment request · ${collection.amount}` : render(template.subject, variables);
+  const financial = invoice || collection || charge || extension || financialEmail(template.template_key, template.subject, template.text_body, bodyText);
+  if (financial && !rental) return json({error:"Select the rental for this financial email."},400);
+  const details = reservationEmail(financial ? rental : null, escapeHtml);
+  let file;
   const balanceRequest = Boolean(rental && (invoice || collection || charge || template.template_key === "manual_payment_due"));
   let statement = "";
   if (balanceRequest) {
@@ -521,19 +550,20 @@ async function handleCustomerEmail(req: Request) {
       if (balance.error) throw balance.error;
       if (String(balance.data?.recipient || "").trim().toLowerCase() !== recipient) throw new Error("The customer email changed. Refresh before sending.");
       statement = String(balance.data.statement);
+      if (invoice) file = await invoiceAttachment(adminClient!,rental,balance.data);
       variables.manage_booking_url = `${clientPortalUrl}?billing=1&statement=${encodeURIComponent(rentalId)}`;
     }
   }
   const renderText = (value: unknown) => String(value || "").replace(/{{\s*([a-zA-Z0-9_]+)\s*}}/g, (_m,key) => String(variables[key] ?? ""));
   const paymentBody = collection?.text || renderText(template.text_body || template.subject);
-  const renderedBody = statement ? `${statement}\n\n${paymentBody}` : paymentBody;
+  const renderedBody = details.text + (statement ? `${statement}\n\n${paymentBody}` : paymentBody);
   const statementHtml = statement ? `<pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(statement)}</pre>` : "";
   const html = invoice
-    ? renderTransactionalHtml(template, variables, balanceBreakdown(statement))
-    : emailShell(statementHtml + (collection ? `<p>${escapeHtml(collection.text)}</p><p><a href="${escapeHtml(collection.url)}">Pay ${escapeHtml(collection.amount)} securely with Stripe</a></p><p><a href="https://login.rentmect.com/?billing=1">Open your client billing portal</a></p>` : render(sanitizeTemplateHtml(template.html_body), variables)), render(template.preheader, variables));
+    ? renderTransactionalHtml(template, variables, balanceBreakdown(statement), details.html)
+    : emailShell(details.html + statementHtml + (collection ? `<p>${escapeHtml(collection.text)}</p><p><a href="${escapeHtml(collection.url)}">Pay ${escapeHtml(collection.amount)} securely with Stripe</a></p><p><a href="https://login.rentmect.com/?billing=1">Open your client billing portal</a></p>` : render(sanitizeTemplateHtml(template.html_body), variables)), render(template.preheader, variables));
   const logoSource = `src="${escapeHtml(emailLogoUrl)}"`;
-  if (payload.preview === true) return json({ html:html.replace(logoSource,'src="https://admin.rentmect.com/assets/logo.png"'), text:renderedBody, subject, recipient });
-  if (invoice && payload.previewText !== renderedBody) return json({error:"The invoice changed. Refresh the preview before sending."},409);
+  if (payload.preview === true) return json({ html:html.replace(logoSource,'src="https://admin.rentmect.com/assets/logo.png"'), text:renderedBody, subject, recipient, ...file });
+  if (invoice && (payload.invoiceRevision ? payload.invoiceRevision !== file?.revision : payload.previewText !== renderedBody)) return json({error:"The invoice changed. Refresh the preview before sending."},409);
   try {
     const messageId = await sendMail({
       to: recipient,
@@ -542,7 +572,7 @@ async function handleCustomerEmail(req: Request) {
       html:html.replace(logoSource,'src="cid:rentmect-logo"'),
       attachments:[
         { content:agreementLogo.split(",")[1], type:"image/png", filename:"rent-me-ct.png", disposition:"inline", content_id:"rentmect-logo" },
-        ...(invoice ? [await invoiceAttachment(reference, profile.full_name || "Rental customer", String(variables.vehicle_name), statement)] : []),
+        ...(file ? [file.attachment] : []),
       ],
       text: renderedBody,
       customArgs: { email_type: "admin_customer_manual", customer_id: customerId, rental_id: rentalId, charge_id: chargeId, extension_request_id: extensionRequestId },

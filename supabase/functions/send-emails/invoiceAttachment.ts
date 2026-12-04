@@ -1,35 +1,53 @@
-import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 import { agreementLogo } from "../_shared/agreementLogo.js";
+import { invoiceDefinition } from "./invoiceLayout.js";
+import { reservationDetails } from "./reservationDetails.js";
+import { balanceBreakdown } from "./balanceLayout.js";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-export async function invoiceAttachment(reference: string, customer: string, vehicle: string, statement: string) {
-  const pdf = await PDFDocument.create();
-  const regular = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const logo = await pdf.embedPng(agreementLogo);
-  const supported = new Set(regular.getCharacterSet());
-  const printable = (value: string) => Array.from(value.normalize("NFC"), c => supported.has(c.codePointAt(0)!) ? c : "?").join("");
-  const heading = rgb(0.07, 0.26, 0.18);
-  function invoicePage() {
-    const page = pdf.addPage([612,792]);
-    page.drawRectangle({ x:0, y:0, width:612, height:792, color:rgb(1,1,1) });
-    return page;
+async function rentalRows(client: SupabaseClient, table: string, columns: string, rentalId: string) {
+  const rows = [];
+  for (let offset = 0; ; offset += 500) {
+    const {data,error} = await client.from(table).select(columns).eq("rental_id",rentalId).order("id").range(offset,offset+499);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 500) return rows;
   }
-  let page = invoicePage();
-  page.drawImage(logo, {x:48, y:704, width:135, height:135*logo.height/logo.width});
-  page.drawText("INVOICE", { x:436, y:728, size:23, font:bold, color:heading });
-  page.drawLine({ start:{x:48,y:690}, end:{x:564,y:690}, thickness:1, color:heading });
-  let y = 663;
-  for (const line of [customer, "Rental " + reference + " · " + vehicle, "", ...statement.split("\n")]) {
-    let rest = printable(line);
-    do {
-      if (y < 54) { page = invoicePage(); y = 730; }
-      let end = Math.min(rest.length,120);
-      while (end > 1 && regular.widthOfTextAtSize(rest.slice(0,end),11)>516) end--;
-      if (end < rest.length && rest.lastIndexOf(" ",end)>0) end=rest.lastIndexOf(" ",end);
-      page.drawText(rest.slice(0,end), { x:48, y, size:11, font:line === "Paid in full" || line.startsWith("Total still owed:") ? bold : regular });
-      y-=17; rest=rest.slice(end).trimStart();
-    } while (rest);
+}
+
+// All recipient-facing actions render from the same reservation and statement.
+export async function invoiceAttachment(client: SupabaseClient, rental: any, statement: any) {
+  const [charges,tolls,periods,ledger,receipts,refunds] = await Promise.all([
+    rentalRows(client,"rental_charge_items","id,name,description,total_amount,source_type,source_reference,charge_type,included_in_initial_payment",rental.id),
+    rentalRows(client,"admin_tollspot_transactions","tollspot_transaction_id,occurred_at,entry_location,exit_location,admin_fee",rental.id),
+    rentalRows(client,"rental_pricing_periods","starts_at,billing_units,daily_rate,rental_amount",rental.id),
+    rentalRows(client,"rental_payments","payment_type,total_amount,status,paid_at,payment_received_date",rental.id),
+    rentalRows(client,"external_payment_receipts","funding_kind,allocation_version,status,amount_cents,posted_at,received_date,refunded_at",rental.id),
+    rentalRows(client,"rental_payment_refunds","status,amount,created_at",rental.id)
+  ]) as any[][];
+  const payments = ledger.filter(p=>['paid','succeeded','partially_paid'].includes(p.status)).map(p=>({
+    label:(p.payment_type || 'Rental payment').replaceAll('_',' '),amount:p.total_amount,date:p.payment_received_date || p.paid_at,status:p.status
+  }));
+  if (!payments.length && rental.paid_at && rental.payment_amount_cents > 0) payments.push({label:'Original rental payment',amount:rental.payment_amount_cents/100,date:rental.paid_at,status:'paid'});
+  for (const p of receipts.filter(p=>p.allocation_version===2 && ['posted','refunded'].includes(p.status))) {
+    payments.push({label:p.funding_kind==='credit'?'Credit applied':'Payment received',amount:p.amount_cents/100,date:p.received_date||p.posted_at,status:'posted'});
+    if (p.status==='refunded') payments.push({label:'Payment reversed',amount:-p.amount_cents/100,date:p.refunded_at,status:'refunded'});
   }
-  pdf.setTitle("Rent Me CT invoice " + reference);
-  return { filename: "Rent-Me-CT-Invoice-" + reference.replace(/[^\w.-]/g,"-") + ".pdf", content: await pdf.saveAsBase64(), type:"application/pdf", disposition:"attachment" };
+  for (const p of refunds.filter(p=>p.status==='succeeded')) payments.push({label:'Rental refund',amount:-p.amount,date:p.created_at,status:'refunded'});
+  payments.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  periods.sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
+  const {reference,office,duration} = reservationDetails(rental);
+  const issued = new Date();
+  const def = invoiceDefinition(statement,rental,reference,balanceBreakdown(statement.statement),{charges,tolls,periods,payments,office,duration,logo:agreementLogo,issued});
+  const [{default: pdfMake},{default: fonts}] = await Promise.all([
+    import("npm:pdfmake@0.3.15/build/pdfmake.js"),import("npm:pdfmake@0.3.15/build/vfs_fonts.js")
+  ]);
+  pdfMake.addVirtualFileSystem(fonts);
+  // Keep the preview and attachment identical within the invoice issue date.
+  const issueDay = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(issued);
+  Object.assign(def.info,{creationDate:new Date(issueDay+'T12:00:00Z')});
+  const content = await pdfMake.createPdf(def).getBase64();
+  const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(content));
+  const revision = Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+  const filename = [rental.profiles?.full_name || rental.customer_name_snapshot || 'Customer',rental.vehicles?.name || reference,[rental.pickup_date,rental.return_date].filter(Boolean).join(' to ')].filter(Boolean).join(' - ').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-')+'.pdf';
+  return {revision, attachment:{filename,content,type:'application/pdf',disposition:'attachment'}};
 }
