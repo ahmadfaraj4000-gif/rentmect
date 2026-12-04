@@ -29,3 +29,12 @@ test('HTML and plain text identify the renter, vehicle and scheduled duration', 
   for (const part of [result.html,result.text]) for(const value of ['ABC123','555-0100','test@example.invalid','SAMPLEVIN','DEMO','1 day 23 hours 30 minutes']) assert.ok(part.includes(value));
   assert.ok(result.html.includes('Alex &amp; Sam'));
 });
+
+test('the left column uses the reservation agreement and the right column keeps every additional fee', () => {
+  const agreement_snapshot = 'Cancellation Terms: Cancel before noon.\nMileage Policy: 100 included miles/day.\nThe Vehicle shall not be used:\n• By any unauthorized driver\nSmoking is strictly prohibited in the Vehicle.';
+  const charges = Array.from({length:24},(_,i)=>({name:'Fee '+i,detail:'Charge reason '+i,gross:'$2.00',tax:'$0.00',status:'Pending',remaining:'$2.00'}));
+  const doc = invoiceDefinition({due:48},{agreement_snapshot},'Sample',{rental:[],payments:[],charges,notes:[]},{});
+  const [left,right] = doc.content[1].columns.map(col=>JSON.stringify(col.stack));
+  for(const text of ['Cancel before noon.','100 included miles/day.','By any unauthorized driver','Smoking is strictly prohibited']) assert.ok(left.includes(text));
+  assert.ok(right.includes('Fee 23')); assert.ok(right.includes('Charge reason 23')); assert.ok(!left.includes('Fee 23'));
+});

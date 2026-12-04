@@ -50,7 +50,6 @@ function chargeGroups(extras, charges, tolls) {
   const crossings = new Map(tolls.map(t => [String(t.tollspot_transaction_id), t]));
   const byDay = new Map();
   const additional = [];
-  const feeNotes = new Set();
   for (const item of extras) {
     const record = records.get(key(item.name, item.detail, item.gross))?.shift();
     const sourceId = record?.source_type === 'tollspot' ? record.source_reference : /TollSpot transaction\s+([^\s•]+)/i.exec(item.detail)?.[1];
@@ -66,10 +65,7 @@ function chargeGroups(extras, charges, tolls) {
     const at = toll?.occurred_at ? new Date(toll.occurred_at) : null;
     const dated = at && Number.isFinite(at.getTime());
     const name = [dated && clock.format(at), item.name, location && location !== item.name && location].filter(Boolean).join(' · ');
-    if (item.detail && !sourceId) {
-      if (item.detail.length <= 200 && !isToll) feeNotes.add(item.name + ' — ' + item.detail);
-      else details.push(item.detail);
-    }
+    if (item.detail && !sourceId) details.push(item.detail);
     const cells = row(name, item.gross);
     if (details.length) cells[0] = { stack: [name, { text: details.join(' · '), fontSize: 8, color: muted }] };
     if (!isToll) { additional.push(cells); continue; }
@@ -80,7 +76,7 @@ function chargeGroups(extras, charges, tolls) {
   const groups = [...byDay].sort(([a], [b]) => (Date.parse(a) || Infinity) - (Date.parse(b) || Infinity))
     .map(([day, list]) => ({ title: 'Tolls · ' + day, rows: list.sort((a,b) => a.at - b.at).map(t => t.cells) }));
   if (additional.length) groups.push({ title: 'Additional charges', rows: additional });
-  return { groups, feeNotes, hasTolls: byDay.size > 0 };
+  return groups;
 }
 
 export function invoiceDefinition(statement, rental, reference, data, context) {
@@ -88,24 +84,7 @@ export function invoiceDefinition(statement, rental, reference, data, context) {
   const vehicle = rental.vehicles || {}, customer = rental.profiles || {};
   const snapshot = String(rental.agreement_snapshot || '');
   const field = key => snapshotField(snapshot, key);
-  const { groups, feeNotes, hasTolls } = chargeGroups(data.charges, charges, tolls);
-  // Quote the actual signed version when it contains the applicable fee clause.
-  const clauseRules = [
-    [hasTolls, /^Renter shall be responsible for all violations, tickets, and toll charges[^\n]*/m],
-    [/mileage/i, /^Excess mileage shall be charged[^\n]*/m],
-    [/fuel/i, /^Renter shall be responsible for the actual fuel cost[^\n]*/m],
-    [/smoking/i, /^Evidence of smoking[^\n]*/m],
-    [/cleaning/i, /^If the Vehicle is returned excessively dirty[^\n]*/m],
-    [/drop.off transportation/i, /^If Renter requests return drop-off transportation[^\n]*/m],
-    [/speeding/i, /^Excessive Speeding Fee: [^\n]*/m]
-  ];
-  const feeNames = data.charges.map(c => c.name).join('\n');
-  for (const [applies, clause] of clauseRules) {
-    if (applies === true || (applies instanceof RegExp && applies.test(feeNames))) {
-      const text = snapshot.match(clause)?.[0];
-      if (text) feeNotes.add(text);
-    }
-  }
+  const groups = chargeGroups(data.charges, charges, tolls);
   const subhead = text => ({ text, bold: true, color: green, fontSize: 13, margin: [0, 6, 0, 3] });
   const vehicleDescription = [vehicle.model_year || vehicle.year, vehicle.brand, vehicle.model].filter(Boolean).join(' ');
   const left = [subhead('Reservation ' + reference), { columns: [
@@ -121,10 +100,35 @@ export function invoiceDefinition(statement, rental, reference, data, context) {
   if (deposit) left.push(caption('SECURITY DEPOSIT'), 'On invoice  ' + deposit.amount,
     ...[rental.deposit_status && ('Status  ' + rental.deposit_status.replaceAll('_', ' ')),
       Number(rental.deposit_released_amount) > 0 && ('Returned  ' + money(rental.deposit_released_amount))].filter(Boolean));
-  const notes = [...feeNotes].map(text => ({ text, margin: [0, 0, 0, 3], color: muted }));
-  // Keep lengthy explanations in normal page flow so they can use the whole sheet.
-  if (notes.length && notes.reduce((n,x) => n + x.text.length, 0) < 700) {
-    left.push(caption('FEE EXPLANATIONS'), ...notes.splice(0));
+  const policy = (title, paragraphs) => {
+    const values = paragraphs.filter(Boolean);
+    if (values.length) left.push(caption(title), ...values.map(text => ({text, fontSize:8.5, margin:[0,0,0,2]})));
+  };
+  const lines = snapshot.split(/\r?\n/).map(line => line.trim());
+  const clause = pattern => lines.find(line => pattern.test(line));
+  policy('CANCELLATION', [field('Cancellation Terms') || field('Cancellation Policy')]);
+  policy('MILEAGE & FEES', [field('Mileage Policy') || [
+    clause(/^Mileage: /i), clause(/^Excess mileage shall be charged/i)
+  ].filter(Boolean).join(' ')]);
+  const restrictionsStart = lines.findIndex(line => /^The Vehicle shall not be used:$/i.test(line));
+  const restrictions = [];
+  if (restrictionsStart >= 0) {
+    for (const line of lines.slice(restrictionsStart+1)) {
+      if (!/^[•*-]\s+/.test(line)) break;
+      restrictions.push(line.replace(/^[•*-]\s+/, ''));
+    }
+  }
+  policy('RULES OF THE ROAD', [
+    ...(restrictions.length ? ['The vehicle shall not be used:', ...restrictions.map(rule => '• ' + rule)] : []),
+    clause(/^No driver is permitted to operate/i),
+    clause(/^Smoking is strictly prohibited/i),
+    clause(/^Renter agrees to return the Vehicle with the same fuel level/i),
+    clause(/^Renter agrees to return the Vehicle in reasonably clean condition/i),
+    clause(/^Renter must immediately notify Company of any accident/i),
+    clause(/^Renter shall be responsible for all violations, tickets, and toll charges/i)
+  ]);
+  if (!restrictions.length && !field('Mileage Policy') && !field('Cancellation Terms') && /^Signed on paper/i.test(snapshot)) {
+    left.push(caption('RENTAL POLICIES'), 'See the signed paper agreement for cancellation, mileage, and driving rules.');
   }
   const rentalRows = [];
   for (const [label, value] of [['Young driver fee', rental.under_25_markup_amount],
@@ -150,24 +154,19 @@ export function invoiceDefinition(statement, rental, reference, data, context) {
   const right = [subhead('Renter'), { text: customer.full_name || rental.customer_name_snapshot || field('Renter Name') || 'Rental customer', bold: true },
     customer.phone || rental.customer_phone_snapshot || field('Phone'), statement.recipient || customer.email || rental.customer_email_snapshot || field('Email'),
     ...table('Agreed pricing', rateRows), ...table('Rental charges', rentalRows)].filter(Boolean);
-  // A short ledger stays beside the reservation. Long charges and overflow use full-width rows.
+  for (const { title, rows } of groups) right.push(...table(title, rows));
+  const feeNames = data.charges.map(item => item.name).join(' ');
+  const feeTerms = [
+    [/fuel/i, /^Renter shall be responsible for the actual fuel cost/i],
+    [/smoking/i, /^Evidence of smoking/i],
+    [/cleaning/i, /^If the Vehicle is returned excessively dirty/i],
+    [/drop.off transportation/i, /^If Renter requests return drop-off transportation/i],
+    [/speeding/i, /^Excessive Speeding Fee: /i]
+  ].filter(([applies]) => applies.test(feeNames)).map(([,pattern]) => clause(pattern)).filter(Boolean);
+  if (feeTerms.length) right.push(caption('AGREEMENT FEE TERMS'), ...feeTerms.map(text => ({text,fontSize:8,color:muted})));
   const flow = [];
-  let slots = 12;
-  for (const { title, rows } of groups) {
-    let count = 0;
-    while (count < rows.length && slots > 0) {
-      const size = JSON.stringify(rows[count][0]).length;
-      if (size > 360) break;
-      slots -= Math.max(1, Math.ceil(size / 85));
-      count++;
-    }
-    right.push(...table(title, rows.slice(0, count)));
-    flow.push(...table(title + (count ? ' (continued)' : ''), rows.slice(count)));
-    if (count < rows.length) slots = 0;
-  }
-  if (notes.length) flow.push(caption('FEE EXPLANATIONS'), ...notes);
   const transactionRows = payments.map(p => row([dateLabel(p.receivedDate || p.date), p.label, p.status?.replaceAll('_',' ')].filter(Boolean).join(' · '), money(p.amount)));
-  flow.push(...table('Transaction history', transactionRows));
+  right.push(...table('Transaction history', transactionRows));
   const base = data.rental.find(r => r.total);
   const extraGross = data.charges.reduce((sum,c) => sum + cents(c.gross), 0);
   const applied = data.charges.reduce((sum,c) => sum + cents(c.gross) - cents(c.remaining), 0);
@@ -178,7 +177,7 @@ export function invoiceDefinition(statement, rental, reference, data, context) {
   if (applied) summary.push(row('Payments, credits and waivers on additional charges', money(applied / 100)));
   const due = row(Number(statement.due) === 0 ? 'Balance due · Paid in full' : 'Balance due', money(statement.due), true);
   summary.push(due.map(cell => ({ ...cell, fillColor: green, color: 'white', fontSize: 12 })));
-  flow.push(...data.notes.filter(Boolean), { unbreakable: true, stack: table('Rental balance', summary) });
+  right.push(...data.notes.filter(Boolean), { unbreakable: true, stack: table('Rental balance', summary) });
   const signature = snapshot.match(/^Drawn Signature Image:[ \t]*(data:image\/png;base64,[A-Za-z0-9+/=]+)/m)?.[1];
   const signer = field('Typed Signature') || rental.agreement_signature_name;
   if ((signature || signer) && (rental.agreement_signed || rental.agreement_signed_at)) {

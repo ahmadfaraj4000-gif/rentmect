@@ -93,11 +93,21 @@ function financialEmail(...parts: unknown[]) {
 async function previewRentalBalance(req: Request) {
   const authorization = req.headers.get("Authorization");
   if (!authorization) return json({ error: "Sign in to preview the email." }, 401);
-  const { rentalId, includeInvoice } = await req.json();
+  const { rentalId, includeInvoice, documentOnly } = await req.json();
   const caller = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  if (documentOnly && includeInvoice) {
+    const [balance] = await Promise.all([
+      caller.rpc("rental_balance_statement", { p_rental_id: rentalId }),
+      requireAdmin(req)
+    ]);
+    if (balance.error) return json({error:balance.error.message}, balance.error.code === "42501" ? 403 : 400);
+    const rental = await emailRental(rentalId);
+    const file = await invoiceAttachment(adminClient!,rental,balance.data);
+    return json({statement:balance.data,...file});
+  }
   const { data: statement, error } = await caller.rpc("rental_balance_statement", { p_rental_id: rentalId });
   if (error) return json({ error: error.message }, error.code === "42501" ? 403 : 400);
   const { data: template, error: templateError } = await adminClient!.from("email_templates")
