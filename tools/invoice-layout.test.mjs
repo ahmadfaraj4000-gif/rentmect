@@ -38,3 +38,21 @@ test('the left column uses the reservation agreement and the right column keeps 
   for(const text of ['Cancel before noon.','100 included miles/day.','By any unauthorized driver','Smoking is strictly prohibited']) assert.ok(left.includes(text));
   assert.ok(right.includes('Fee 23')); assert.ok(right.includes('Charge reason 23')); assert.ok(!left.includes('Fee 23'));
 });
+
+test('unsigned, paper and incomplete historical agreements each receive all three policy sections', () => {
+  for (const snapshot of [null, 'Signed on paper', '  cAnCellation policy: Special cancellation terms']) {
+    const doc = invoiceDefinition({due:0}, {agreement_snapshot:snapshot}, 'SAMPLE', {rental:[],payments:[],charges:[],notes:[]}, {});
+    const left = JSON.stringify(doc.content[1].columns[0].stack);
+    assert.match(left, /CANCELLATION/);
+    assert.match(left, /250 miles\/day included/);
+    assert.match(left, /RULES OF THE ROAD · STANDARD POLICY/);
+    assert.match(left, /By any unauthorized driver/);
+    if (snapshot?.includes('Special')) {
+      assert.match(left, /Special cancellation terms/);
+      assert.doesNotMatch(left, /Contact Rent Me CT before pickup for cancellation/);
+    } else {
+      assert.match(left, /Contact Rent Me CT before pickup for cancellation/);
+    }
+    assert.doesNotMatch(JSON.stringify(doc), /SIGNED ON THE RENTAL AGREEMENT/);
+  }
+});
