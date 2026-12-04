@@ -106,15 +106,14 @@
     "cars2Under25Rental", "cars2Under25Tax", "cars2Under25Deposit", "cars2Under25Total",
     "cars2ReviewBar", "cars2ReviewAmount", "cars2ReviewButton", "cars2ReviewTotal",
     "cars2BookVehicle", "cars2AvailabilityForm", "cars2CheckAvailability", "cars2TripSummary",
-    "cars2DetailError", "cars2InsuranceModal", "cars2PhotoViewer", "cars2ZoomedImage",
+    "cars2DetailError", "cars2PhotoViewer", "cars2ZoomedImage",
     "cars2PhotoTitle", "cars2PhotoCount",
-    "cars2InsuranceContinue", "cars2InsuranceReview",
+    "cars2InsuranceReview",
   ];
   const elements = {};
   let availabilityTimer = 0;
   let cardSwipeStartX = null;
   let detailSwipeStartX = null;
-  let insuranceModalTrigger = null;
   let initialTripNormalized = false;
   let returnTimeCustomized =
     requestedReturnTimeCustomized
@@ -283,18 +282,8 @@
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
       });
     });
-    elements.cars2BookVehicle.addEventListener("click", openInsuranceReminder);
-    elements.cars2InsuranceContinue.addEventListener("click", () => {
-      closeInsuranceReminder(false);
-      startBooking();
-    });
+    elements.cars2BookVehicle.addEventListener("click", startBooking);
     elements.cars2InsuranceReview.addEventListener("click", reviewInsuranceOptions);
-    elements.cars2InsuranceModal.querySelectorAll("[data-insurance-close]").forEach((button) => {
-      button.addEventListener("click", () => closeInsuranceReminder());
-    });
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !elements.cars2InsuranceModal.hidden) closeInsuranceReminder();
-    });
     window.addEventListener("popstate", applyUrlState);
     window.addEventListener("pageshow", (event) => {
       if (event.persisted) {
@@ -319,22 +308,7 @@
     });
   }
 
-  function openInsuranceReminder() {
-    if (elements.cars2BookVehicle.disabled || state.starting || !selectedVehicle()) return;
-    insuranceModalTrigger = document.activeElement;
-    elements.cars2InsuranceModal.hidden = false;
-    document.body.classList.add("cars2-modal-open");
-    window.requestAnimationFrame(() => elements.cars2InsuranceContinue.focus());
-  }
-
-  function closeInsuranceReminder(restoreFocus = true) {
-    elements.cars2InsuranceModal.hidden = true;
-    document.body.classList.remove("cars2-modal-open");
-    if (restoreFocus && insuranceModalTrigger instanceof HTMLElement) insuranceModalTrigger.focus();
-  }
-
   function reviewInsuranceOptions() {
-    closeInsuranceReminder(false);
     showFleet();
     window.requestAnimationFrame(() => {
       document.getElementById("insuranceOptions")?.scrollIntoView({ block: "start" });

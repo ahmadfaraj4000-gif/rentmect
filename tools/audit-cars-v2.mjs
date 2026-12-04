@@ -253,13 +253,13 @@ check('Cars-2 checkout includes every price element required by its renderer',
     'cars2Under25Quote', 'cars2Under25Rental', 'cars2Under25Tax',
     'cars2Under25Deposit', 'cars2Under25Total',
   ].every((id) => cars2Html.includes(`id="${id}"`)));
-check('Cars-2 loads the current cache-busted script and styles',
-  cars2Html.includes('cars-2.js?v=20260819-card-hierarchy-1')
-  && cars2Html.includes('cars-2.css?v=20260819-card-hierarchy-1'));
-check('Cars-2 insurance reminder intercepts checkout before the hold is created',
-  cars2Js.includes('elements.cars2BookVehicle.addEventListener("click", openInsuranceReminder)')
-  && cars2Html.includes('I understand — start checkout')
-  && cars2Html.includes('id="cars2InsuranceModal"'));
+check('Cars-2 loads cache-busted script and styles',
+  /cars-2\.js\?v=[0-9a-f]{12}/.test(cars2Html)
+  && /cars-2\.css\?v=[0-9a-f]{12}/.test(cars2Html));
+check('Cars-2 acknowledges insurance at the checkout button',
+  cars2Js.includes('elements.cars2BookVehicle.addEventListener("click", startBooking)')
+  && cars2Html.includes('aria-describedby="cars2InsuranceNotice"')
+  && !cars2Html.includes('id="cars2InsuranceModal"'));
 includes('cars-2.html', 'id="cars2GalleryPrevious"', 'Cars-2 booking preview includes a previous-photo control');
 includes('cars-2.html', 'id="cars2GalleryNext"', 'Cars-2 booking preview includes a next-photo control');
 includes('cars-2.html', 'id="cars2Thumbnails"', 'Cars-2 booking preview includes clickable thumbnails');

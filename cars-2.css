@@ -1749,3 +1749,14 @@ body.cars2-modal-open {
 .cars2-review-bar small { color: #50594c; }
 .cars2-review-bar strong { font-size: 18px; }
 .cars2-review-bar .cars2-book-button { width: auto; padding-inline: 16px; }
+
+.cars2-insurance-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
