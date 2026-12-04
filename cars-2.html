@@ -11,11 +11,11 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png?v=2" />
   <link rel="stylesheet" href="styles.css?v=20260816-calendar-picker-2" />
   <link rel="stylesheet" href="site-v2.css?v=f363f0b27029" />
-  <link rel="stylesheet" href="cars-2.css?v=dcdee5db40d3" />
+  <link rel="stylesheet" href="cars-2.css?v=3dae54a4ff88" />
   <link rel="stylesheet" href="booking-picker.css?v=c179accd33fc" />
   <script src="fleet-gallery-data.js" defer></script>
   <script src="script.js?v=cda306eb053b" defer></script>
-  <script src="cars-2.js?v=2e79a8a44879" defer></script>
+  <script src="cars-2.js?v=01b19300b458" defer></script>
   <script src="booking-picker.js?v=8dc9121b4fb7" defer></script>
   <script src="mobile-navigation.js?v=a97574375df9" defer></script>
   <link rel="stylesheet" href="public-finish.css?v=2b8b4be60ec0">
@@ -230,7 +230,7 @@
               <span>Refundable security deposit <small>Included in today’s payment</small></span>
               <strong id="cars2SecurityDeposit">—</strong>
             </div>
-            <div class="cars2-price-row cars2-price-due">
+            <div id="cars2ReviewTotal" tabindex="-1" class="cars2-price-row cars2-price-due">
               <span>Total due today</span>
               <strong id="cars2TotalDueToday">—</strong>
             </div>
@@ -252,6 +252,10 @@
           </p>
           <p id="cars2DetailError" class="cars2-error" role="alert" hidden></p>
         </aside>
+      </div>
+      <div id="cars2ReviewBar" class="cars2-review-bar" hidden>
+        <div><small>Est. due today</small><strong id="cars2ReviewAmount">—</strong></div>
+        <button id="cars2ReviewButton" type="button" class="cars2-book-button">Review &amp; continue</button>
       </div>
     </div>
   </main>
