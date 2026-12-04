@@ -104,6 +104,7 @@
     "cars2QuoteStatus", "cars2TaxLabel", "cars2Under25Rate", "cars2TaxAmount", "cars2TourismSurcharge",
     "cars2SecurityDeposit", "cars2TotalDueToday", "cars2Under25Quote",
     "cars2Under25Rental", "cars2Under25Tax", "cars2Under25Deposit", "cars2Under25Total",
+    "cars2ReviewBar", "cars2ReviewAmount", "cars2ReviewButton", "cars2ReviewTotal",
     "cars2BookVehicle", "cars2AvailabilityForm", "cars2CheckAvailability", "cars2TripSummary",
     "cars2DetailError", "cars2InsuranceModal", "cars2PhotoViewer", "cars2ZoomedImage",
     "cars2PhotoTitle", "cars2PhotoCount",
@@ -272,6 +273,16 @@
       detailSwipeStartX = null;
       if (Math.abs(distance) >= 42) showDetailImage(state.galleryIndex + (distance > 0 ? -1 : 1));
     }, { passive: true });
+    window.addEventListener("scroll", syncReviewBar, { passive: true });
+    window.addEventListener("resize", syncReviewBar);
+    new ResizeObserver(syncReviewBar).observe(elements.cars2DetailView);
+    elements.cars2ReviewButton.addEventListener("click", () => {
+      elements.cars2ReviewTotal.focus({ preventScroll: true });
+      elements.cars2BookVehicle.scrollIntoView({
+        block: "center",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      });
+    });
     elements.cars2BookVehicle.addEventListener("click", openInsuranceReminder);
     elements.cars2InsuranceContinue.addEventListener("click", () => {
       closeInsuranceReminder(false);
@@ -563,6 +574,12 @@
     if (state.quote?.vehicle_id !== vehicle.id) refreshSelectedQuote(vehicle.id);
   }
 
+  function syncReviewBar() {
+    const checkout = elements.cars2BookVehicle;
+    elements.cars2ReviewBar.hidden = elements.cars2DetailView.hidden ||
+      checkout.getBoundingClientRect().bottom <= window.innerHeight;
+  }
+
   function renderDetailAvailability() {
     const vehicle = selectedVehicle();
     if (!vehicle) return;
@@ -594,6 +611,8 @@
     elements.cars2TaxAmount.textContent = quoteReady ? money(selectedQuote.tax_amount) : "—";
     elements.cars2SecurityDeposit.textContent = quoteReady ? money(selectedQuote.security_deposit) : "—";
     elements.cars2TotalDueToday.textContent = quoteReady ? money(selectedQuote.total_due_today) : "—";
+    elements.cars2ReviewAmount.textContent = quoteReady ? money(selectedQuote.total_due_today) : state.quoteLoading ? "Calculating…" : "Unavailable";
+    syncReviewBar();
     elements.cars2Under25Quote.hidden = !quoteReady;
     if (quoteReady) {
       elements.cars2Under25Rental.textContent = money(selectedQuote.under_25_rental_total);
