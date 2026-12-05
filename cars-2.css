@@ -1760,3 +1760,17 @@ body.cars2-modal-open {
   text-decoration: underline;
   cursor: pointer;
 }
+
+@media (max-width: 760px) {
+  /* Use identical metrics for all four cells, including the alternating banner styles. */
+  .cars-v2-page .promo-banner .promo-countdown-compact .promo-time-unit {
+    min-width: 31px;
+    padding: 5px 2px;
+  }
+
+  .cars-v2-page .promo-banner .promo-countdown-compact .promo-time-unit strong {
+    font-size: 12px;
+    line-height: 1;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+}
