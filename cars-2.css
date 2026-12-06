@@ -1730,7 +1730,7 @@ body.cars2-modal-open {
 .cars2-review-bar:not([hidden]) {
   position: fixed;
   z-index: 65;
-  bottom: max(12px, env(safe-area-inset-bottom), var(--consent-clearance, 0px));
+  bottom: max(calc(var(--promo-banner-height, 0px) + 12px), env(safe-area-inset-bottom), var(--consent-clearance, 0px));
   inset-inline: 0;
   margin-inline: auto;
   width: min(430px, calc(100% - 24px));
