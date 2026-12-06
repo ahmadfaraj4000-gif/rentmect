@@ -210,7 +210,7 @@ async function processOutbox(limit = 25, balanceJobId?: string) {
   for (const job of jobs || []) {
     const { data: claim, error: claimError } = await adminClient!.from("email_outbox")
       .update({ status: "processing", attempts: job.attempts + 1 })
-      .eq("id", job.id).eq("status", job.status).eq("attempts", job.attempts).select("id").maybeSingle();
+      .eq("id", job.id).eq("status", job.status).eq("attempts", job.attempts).select("id,payload").maybeSingle();
     if (claimError) throw claimError;
     if (!claim) continue;
     const template = Array.isArray(job.email_templates) ? job.email_templates[0] : job.email_templates;
@@ -220,7 +220,7 @@ async function processOutbox(limit = 25, balanceJobId?: string) {
     }
     let messageId: string;
     try {
-      const variables = job.payload || {};
+      const variables = claim.payload || {};
       const subject = render(template.subject, variables);
       const breakdown = job.email_type === "renter_balance_statement" ? balanceBreakdown(variables.statement) : undefined;
       const financial = financialEmail(job.email_type, template.template_key, template.subject, template.text_body);
