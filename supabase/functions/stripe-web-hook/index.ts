@@ -13,7 +13,8 @@ const corsHeaders = {
 };
 
 type CheckoutPayload = {
-  action?: "review_deposit" | "admin_create_allocated_stripe" | "admin_charge_allocated_stripe" | "admin_cancel_allocated_stripe" | "admin_record_external_payment" | "admin_cancel_external_payment" | "admin_record_external_tolls" | "admin_cancel_external_tolls" | "merchant_create_checkout" | "create_checkout" | "confirm_checkout" | "admin_create_checkout" | "admin_create_installment_checkout" | "admin_create_charge_checkout" | "admin_create_extension_checkout" | "admin_charge_saved_card" | "admin_waive_rental_charge" | "admin_record_external_charge" | "admin_apply_manual_discount" | "admin_apply_rental_amendment" | "admin_apply_vehicle_swap" | "admin_apply_rental_extension_revision" | "admin_apply_rental_extension" | "admin_record_external_balance" | "refund_rental_payment" | "cancel_before_pickup_refund_deposit" | "release_deposit" | "deduct_deposit_charges" | "settle_deposit_charges" | "release_due_deposits" | "create_identity_verification" | "get_identity_verification";
+  discountCode?: string;
+  action?: "apply_booking_discount" | "review_deposit" | "admin_create_allocated_stripe" | "admin_charge_allocated_stripe" | "admin_cancel_allocated_stripe" | "admin_record_external_payment" | "admin_cancel_external_payment" | "admin_record_external_tolls" | "admin_cancel_external_tolls" | "merchant_create_checkout" | "create_checkout" | "confirm_checkout" | "admin_create_checkout" | "admin_create_installment_checkout" | "admin_create_charge_checkout" | "admin_create_extension_checkout" | "admin_charge_saved_card" | "admin_waive_rental_charge" | "admin_record_external_charge" | "admin_apply_manual_discount" | "admin_apply_rental_amendment" | "admin_apply_vehicle_swap" | "admin_apply_rental_extension_revision" | "admin_apply_rental_extension" | "admin_record_external_balance" | "refund_rental_payment" | "cancel_before_pickup_refund_deposit" | "release_deposit" | "deduct_deposit_charges" | "settle_deposit_charges" | "release_due_deposits" | "create_identity_verification" | "get_identity_verification";
   presentation?: "inline";
   targetType?: "rental" | "extension" | "charge";
   rentalId?: string;
@@ -170,6 +171,7 @@ async function reusableCheckout(
   targetId: string,
   expectedAmountCents?: number,
   inline = false,
+  expectedDiscount?: {code:string; cents:number},
 ) {
   if (storedSessionId) {
     try {
@@ -177,7 +179,8 @@ async function reusableCheckout(
       if (
         existing.status === "open" &&
         expectedAmountCents !== undefined &&
-        Number(existing.amount_total || 0) !== expectedAmountCents
+        (Number(existing.amount_total || 0) !== expectedAmountCents ||
+         (expectedDiscount && !stripeDiscountMatches(existing, expectedDiscount)))
       ) {
         await stripe!.checkout.sessions.expire(existing.id);
       } else if (existing.status === "open" && targetType === "rental" && (inline || existing.ui_mode === "custom")) {
@@ -1202,6 +1205,11 @@ async function handleIdentityVerification(req: Request, payload: CheckoutPayload
   const user = await getUser(req);
   if (!user?.id) throw new Error("You must be signed in to verify your identity.");
   if (createIfNeeded) assertPaymentCreationEnabled();
+  if (createIfNeeded && payload.rentalId && payload.presentation === "inline") {
+    EdgeRuntime.waitUntil(prepareBookingDuringIdentity(req,payload,user).catch(() => {
+      console.warn("Payment preparation unavailable; checkout will create the session on demand.");
+    }));
+  }
   const { data: profile, error } = await adminClient!
     .from("profiles")
     .select("id, full_name, date_of_birth, stripe_identity_verification_session_id, identity_verification_status, identity_verification_error_code")
@@ -1935,18 +1943,143 @@ async function resumeAllocatedCheckout(rentalId: string) {
   return {url:session.url,sessionId:session.id};
 }
 
+const bookingCheckoutFields = "id, source_pending_booking_id, user_id, vehicle_id, merchant_id, status, payment_status, rental_total, pre_discount_rental_total, discount_code, discount_amount, manual_discount_amount, manual_discount_type, manual_discount_value, service_fee_total, tax_amount, security_deposit, agreement_signed, checkout_expires_at, payment_due_at, stripe_checkout_session_id, vehicles(name, security_deposit)";
+
+async function loadBookingForCheckout(rentalId:string) {
+  return await adminClient!.from("rentals").select(bookingCheckoutFields).eq("id", rentalId).single();
+}
+type BookingRental = NonNullable<Awaited<ReturnType<typeof loadBookingForCheckout>>["data"]>;
+
+function bookingAmount(rental:BookingRental) {
+  return cents(Number(rental.rental_total || 0) + Number(rental.service_fee_total || 0) +
+    Number(rental.tax_amount || 0) + Number(rental.security_deposit || 0));
+}
+
+function bookingDiscount(rental: BookingRental) {
+  return {code: rental.discount_code || "", cents: rental.discount_code ? cents(Number(rental.discount_amount || 0)) : 0};
+}
+
+function stripeDiscountMatches(session: Stripe.Checkout.Session, discount: {code:string; cents:number}) {
+  return (session.metadata?.discount_code || "") === discount.code &&
+    (session.total_details?.amount_discount || 0) === discount.cents;
+}
+
+async function createBookingSession(params: Stripe.Checkout.SessionCreateParams, rental: BookingRental, key: string) {
+  const discount = bookingDiscount(rental);
+  if (discount.cents > 0) {
+    const id = params.discounts![0].coupon!;
+    const coupon = await stripe!.coupons.retrieve(id).catch(async error => {
+      if (error.code !== "resource_missing") throw error;
+      return await stripe!.coupons.create({
+        id, name:discount.code, amount_off:discount.cents, currency:"usd", duration:"once",
+      }, {idempotencyKey:id});
+    });
+    if (coupon.amount_off !== discount.cents || coupon.currency !== "usd" || !coupon.valid) {
+      throw new Error("Stripe could not verify the reservation discount.");
+    }
+  }
+  const session = await stripe!.checkout.sessions.create(params,{idempotencyKey:key});
+  if (session.amount_total !== bookingAmount(rental) || !stripeDiscountMatches(session,discount)) {
+    await stripe!.checkout.sessions.expire(session.id);
+    throw new Error("Stripe could not confirm the reservation total. Please retry.");
+  }
+  return session;
+}
+
+function bookingCheckoutParams(rental:BookingRental, renterEmail:string | undefined, amountCents:number,
+  successUrl:string, cancelUrl:string, inline:boolean): Stripe.Checkout.SessionCreateParams {
+  const vehicle = Array.isArray(rental.vehicles) ? rental.vehicles[0] : rental.vehicles;
+  const securityDeposit = Number(rental.security_deposit || 0);
+  const discount = bookingDiscount(rental);
+  if (inline && rental.source_pending_booking_id) {
+    // Identity redirects discard transient URL parameters. Use the same payment return on both visits.
+    const canonical = new URL(successUrl);
+    canonical.search = "";
+    canonical.hash = "";
+    canonical.searchParams.set("preview","1");
+    canonical.searchParams.set("source","cars2");
+    canonical.searchParams.set("booking",rental.source_pending_booking_id);
+    canonical.searchParams.set("payment","stripe_success");
+    successUrl = canonical.toString() + "&session_id={CHECKOUT_SESSION_ID}";
+  }
+  const metadata = {
+    target_type: "rental",
+    rental_id: rental.id,
+    user_id: rental.user_id,
+    discount_code: rental.discount_code || "",
+    discount_amount: String(Number(rental.discount_amount || 0)),
+    manual_discount_amount: String(Number(rental.manual_discount_amount || 0)),
+    manual_discount_type: rental.manual_discount_type || "",
+    manual_discount_value: String(Number(rental.manual_discount_value || 0)),
+  };
+
+  return {
+    mode: "payment",
+    customer_creation: "always",
+    ...(inline ? {
+      ui_mode: "custom" as const, return_url: successUrl, payment_method_types: ["card" as const, "link" as const, "klarna" as const],
+      payment_method_options: {card:{setup_future_usage:"off_session" as const}},
+      customer_email: renterEmail,
+    } : { success_url: successUrl, cancel_url: cancelUrl }),
+    client_reference_id: rental.id,
+    ...(discount.cents > 0 ? {discounts:[{coupon:`rentmect-${discount.code}-usd-${discount.cents}`}]} : {}),
+    metadata,
+    payment_intent_data: {
+      metadata,
+      ...(inline ? {} : {setup_future_usage: "off_session" as const}),
+      description: `Rent Me CT rental ${rental.id}`,
+    },
+    line_items: [{
+      quantity: 1,
+      price_data: {
+        currency: "usd",
+        unit_amount: amountCents + discount.cents,
+        product_data: {
+          name: `Rent Me CT - ${vehicle?.name || "Vehicle rental"}`,
+          description: rental.discount_code || Number(rental.manual_discount_amount || 0) > 0
+            ? `Rental with reservation savings${securityDeposit > 0 ? ", CT tax, and refundable security deposit" : " and CT tax; security deposit waived"}: ${moneyDescription(amountCents)}`
+            : `Rental, CT tax, and refundable security deposit: ${moneyDescription(amountCents)}`,
+        },
+      },
+    }],
+  };
+}
+
+async function bookingFingerprint(params: Stripe.Checkout.SessionCreateParams, rental:BookingRental) {
+  const snapshot = JSON.stringify([params, rental.payment_due_at, rental.checkout_expires_at]);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(snapshot));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
+}
+
+async function prepareBookingDuringIdentity(req:Request, payload:CheckoutPayload, user:{id:string;email?:string}) {
+  if (!payload.rentalId || !user.email) return;
+  const {data:rental,error} = await loadBookingForCheckout(payload.rentalId);
+  if (error || !rental || rental.user_id !== user.id || !rental.source_pending_booking_id ||
+      rental.merchant_id || rental.vehicle_id === BOOKING_FLOW_TEST_VEHICLE_ID || rental.stripe_checkout_session_id ||
+      !["pending","documents_needed","document_review","approved"].includes(rental.status) ||
+      !["pending","unpaid","not_due"].includes(rental.payment_status || "pending")) return;
+  const deadline = Date.parse(rental.payment_due_at || rental.checkout_expires_at || "");
+  if (!Number.isFinite(deadline) || deadline <= Date.now()) return;
+  const amount = bookingAmount(rental);
+  if (amount < 50) return;
+  const {successUrl,cancelUrl} = checkoutUrls(req,{successUrl:payload.returnUrl});
+  const params = bookingCheckoutParams(rental,user.email,amount,successUrl,cancelUrl,true);
+  const fingerprint = await bookingFingerprint(params,rental);
+  const draft = await createBookingSession(params,rental,`booking-id-review-${fingerprint}`);
+  const {error:saveError} = await adminClient!.from("booking_payment_preparations").upsert({
+    rental_id:rental.id, fingerprint, session_id:draft.id,
+    expires_at:new Date(Math.min(draft.expires_at*1000,deadline)).toISOString(),
+  });
+  if (saveError) throw saveError;
+}
+
 async function createRentalCheckout(req: Request, payload: CheckoutPayload, userId: string, adminAssisted = false, renterEmail?: string) {
   if (!adminClient) throw new Error("Payment service is not configured.");
   assertPaymentCreationEnabled();
   if (!payload.rentalId) throw new Error("Rental id is required.");
 
-  const rentalSelect = "id, user_id, vehicle_id, merchant_id, status, payment_status, rental_total, pre_discount_rental_total, discount_code, discount_amount, manual_discount_amount, manual_discount_type, manual_discount_value, service_fee_total, tax_amount, security_deposit, agreement_signed, checkout_expires_at, payment_due_at, stripe_checkout_session_id, vehicles(name, security_deposit)";
-  const { data: initialRental, error } = await adminClient
-    .from("rentals")
-    .select(rentalSelect)
-    .eq("id", payload.rentalId)
-    .single();
 
+  const {data:initialRental,error} = await loadBookingForCheckout(payload.rentalId);
   if (error || !initialRental) throw new Error(error?.message || "Rental not found.");
   let rental = initialRental;
   if (rental.user_id !== userId) throw new Error("This rental does not belong to the signed-in customer.");
@@ -2016,7 +2149,7 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
     }
     const { data: refreshedRental, error: refreshError } = await adminClient
       .from("rentals")
-      .select(rentalSelect)
+      .select(bookingCheckoutFields)
       .eq("id", rental.id)
       .single();
     if (refreshError || !refreshedRental) {
@@ -2050,17 +2183,7 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
     throw new Error("Upload your driver license and insurance paperwork before payment.");
   }
 
-  const vehicle = Array.isArray(rental.vehicles) ? rental.vehicles[0] : rental.vehicles;
-  // The database recalculates the unpaid rental from the Stripe-verified DOB
-  // immediately before checkout. Stripe then charges that locked snapshot.
-  const securityDeposit = Number(rental.security_deposit || 0);
-
-  const amountCents = cents(
-    Number(rental.rental_total || 0) +
-    Number(rental.service_fee_total || 0) +
-    Number(rental.tax_amount || 0) +
-    securityDeposit,
-  );
+  const amountCents = bookingAmount(rental);
   if (amountCents === 0) {
     const { data: completedRental, error: compError } = await adminClient.rpc(
       "complete_discount_comped_rental",
@@ -2084,58 +2207,38 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
   }
   const { successUrl, cancelUrl } = checkoutUrls(req, payload);
   const priorRentalCheckout = await reusableCheckout(
-    rental.stripe_checkout_session_id, "rental", rental.id, amountCents, inline,
+    rental.stripe_checkout_session_id, "rental", rental.id, amountCents, inline, bookingDiscount(rental),
   );
   if (inline && priorRentalCheckout.clientSecret) {
     return { clientSecret: priorRentalCheckout.clientSecret, sessionId: priorRentalCheckout.sessionId, publishableKey, amountCents };
   }
   if (priorRentalCheckout.url) return { url: priorRentalCheckout.url, sessionId: priorRentalCheckout.sessionId };
 
-  const metadata = {
-    target_type: "rental",
-    rental_id: rental.id,
-    user_id: userId,
-    discount_code: rental.discount_code || "",
-    discount_amount: String(Number(rental.discount_amount || 0)),
-    manual_discount_amount: String(Number(rental.manual_discount_amount || 0)),
-    manual_discount_type: rental.manual_discount_type || "",
-    manual_discount_value: String(Number(rental.manual_discount_value || 0)),
-  };
-
   const { data: initialCheckoutToken, error: reservationError } = await adminClient.rpc("service_reserve_booking_checkout", {
     p_expected_session_id: rental.stripe_checkout_session_id,
     p_rental_id: rental.id, p_user_id: userId, p_amount_cents: amountCents, p_token: crypto.randomUUID(),
   });
   if (reservationError || !initialCheckoutToken) throw new Error(reservationError?.message || "Checkout reservation failed.");
-  const session = await stripe!.checkout.sessions.create({
-    mode: "payment",
-    customer_creation: "always",
-    ...(inline ? {
-      ui_mode: "custom" as const, return_url: successUrl, payment_method_types: ["card" as const, "link" as const, "klarna" as const],
-      payment_method_options: {card:{setup_future_usage:"off_session" as const}},
-      customer_email: renterEmail,
-    } : { success_url: successUrl, cancel_url: cancelUrl }),
-    client_reference_id: rental.id,
-    metadata,
-    payment_intent_data: {
-      metadata,
-      ...(inline ? {} : {setup_future_usage: "off_session" as const}),
-      description: `Rent Me CT rental ${rental.id}`,
-    },
-    line_items: [{
-      quantity: 1,
-      price_data: {
-        currency: "usd",
-        unit_amount: amountCents,
-        product_data: {
-          name: `Rent Me CT - ${vehicle?.name || "Vehicle rental"}`,
-          description: rental.discount_code || Number(rental.manual_discount_amount || 0) > 0
-            ? `Rental with reservation savings${securityDeposit > 0 ? ", CT tax, and refundable security deposit" : " and CT tax; security deposit waived"}: ${moneyDescription(amountCents)}`
-            : `Rental, CT tax, and refundable security deposit: ${moneyDescription(amountCents)}`,
-        },
-      },
-    }],
-  }, { idempotencyKey: `rental-checkout-${initialCheckoutToken}` });
+  const params = bookingCheckoutParams(rental, renterEmail, amountCents, successUrl, cancelUrl, inline);
+  let prepared: Stripe.Checkout.Session | null = null;
+  if (inline && rental.source_pending_booking_id && !rental.stripe_checkout_session_id) {
+    const fingerprint = await bookingFingerprint(params, rental);
+    const {data: draft} = await adminClient.from("booking_payment_preparations")
+      .select("session_id").eq("rental_id",rental.id).eq("fingerprint",fingerprint)
+      .gt("expires_at",new Date().toISOString()).maybeSingle();
+    if (draft) {
+      try {
+        const candidate = await stripe!.checkout.sessions.retrieve(draft.session_id);
+        if (candidate.status === "open" && candidate.payment_status === "unpaid" &&
+            candidate.client_reference_id === rental.id && candidate.amount_total === amountCents && stripeDiscountMatches(candidate,bookingDiscount(rental)) && candidate.client_secret) {
+          prepared = candidate;
+        }
+      } catch (error) {
+        if ((error as {code?:string}).code !== "resource_missing") throw error;
+      }
+    }
+  }
+  const session = prepared || await createBookingSession(params, rental, `rental-checkout-${initialCheckoutToken}`);
 
   const { error: attachError } = await adminClient.rpc("service_attach_initial_checkout", {
     p_rental_id: rental.id, p_token: initialCheckoutToken, p_session_id: session.id,
@@ -3555,6 +3658,28 @@ async function handleApiAction(req: Request) {
 
   const payload = await req.json() as CheckoutPayload;
   if (['admin_create_allocated_stripe','admin_charge_allocated_stripe','admin_cancel_allocated_stripe'].includes(payload.action || '')) return json(await allocatedStripePayment(req,payload));
+  if (payload.action === "apply_booking_discount") {
+    const user = await getUser(req);
+    if (!user || !payload.rentalId || !payload.discountCode) throw new Error("Sign in and enter a reservation discount code.");
+    const {data:rental,error} = await loadBookingForCheckout(payload.rentalId);
+    if (error || !rental || rental.user_id !== user.id) throw new Error("Rental not found.");
+    if (rental.stripe_checkout_session_id && !rental.discount_code) {
+      const previous = await stripe.checkout.sessions.retrieve(rental.stripe_checkout_session_id);
+      if (previous.metadata?.rental_id !== rental.id || previous.metadata?.target_type !== "rental" ||
+          previous.payment_status !== "unpaid" || previous.status === "complete") {
+        throw new Error("This reservation payment cannot be changed.");
+      }
+      if (previous.status === "open") await stripe.checkout.sessions.expire(previous.id);
+      const cleared = await adminClient.from("rentals").update({stripe_checkout_session_id:null})
+        .eq("id",rental.id).eq("stripe_checkout_session_id",previous.id);
+      if (cleared.error) throw cleared.error;
+    }
+    const result = await authenticatedClient(req).rpc("apply_customer_discount_to_rental", {
+      p_rental_id:rental.id, p_code:payload.discountCode,
+    });
+    if (result.error) throw new Error(result.error.message);
+    return json(result.data);
+  }
   if (payload.action === 'review_deposit') return json(await reviewDeposit(req,payload));
   if (payload.action === "release_due_deposits") {
     const suppliedSecret = req.headers.get("x-rentmect-deposit-secret") || "";
