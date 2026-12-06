@@ -8,7 +8,7 @@ import { chargeCollectionCents } from '../supabase/functions/_shared/charge-coll
 const source = readFileSync(new URL('../supabase/functions/stripe-web-hook/index.ts', import.meta.url), 'utf8');
 const handlers = stripTypeScriptTypes([
   source.slice(source.indexOf('async function reusableCheckout('), source.indexOf('function identityReturnUrl(')),
-  source.slice(source.indexOf('async function createRentalCheckout('), source.indexOf('async function createAdminRentalChargeCheckout(')),
+  source.slice(source.indexOf('const bookingCheckoutFields ='), source.indexOf('async function createAdminRentalChargeCheckout(')),
 ].join('\n'));
 
 function fixture(options = {}) {
@@ -103,4 +103,27 @@ test('unrelated fees are not silently redirected to an invoice installment',asyn
 test('normal balance checkout still works without an installment',async()=>{
   const f=fixture({noInstallment:true}); const result=await f.run(); assert.equal(result.sessionId,'cs_new');
   assert.deepEqual(f.calls.filter(([name])=>name==='create'),[['create',51367]]);
+});
+
+test('the admin coupon survives Identity and Stripe confirms the discounted total', async () => {
+  const rental = {id:'rental',user_id:'customer',vehicles:{name:'Van'},source_pending_booking_id:'hold',
+    rental_total:85,tax_amount:5.40,security_deposit:300,discount_code:'HOLIDAY15',discount_amount:15};
+  let reportedDiscount = 1500;
+  let expired = false;
+  const ctx = vm.createContext({URL,crypto,TextEncoder,cents:v=>Math.round(v*100),moneyDescription:String,
+    stripe:{coupons:{retrieve:async()=>({currency:'usd',amount_off:1500,valid:true})},
+      checkout:{sessions:{create:async p=>({id:'cs_discount',metadata:p.metadata,amount_total:39040,
+        total_details:{amount_discount:reportedDiscount}}),expire:async()=>{expired=true;}}}}});
+  vm.runInContext(handlers,ctx);
+  const params = (r,url) => ctx.bookingCheckoutParams(r,'customer@example.test',ctx.bookingAmount(r),url,'',true);
+  const before = params({...rental,discount_code:null,discount_amount:0,rental_total:100},'https://example.test/?identity=return');
+  const after = params(rental,'https://example.test/?payment=stripe_success');
+  assert.equal(after.line_items[0].price_data.unit_amount,40540);
+  assert.equal(after.discounts[0].coupon,'rentmect-HOLIDAY15-usd-1500');
+  assert.notEqual(await ctx.bookingFingerprint(before,rental),await ctx.bookingFingerprint(after,rental));
+  assert.equal(await ctx.bookingFingerprint(after,rental),await ctx.bookingFingerprint(params(rental,'https://example.test/?identity=return'),rental));
+  assert.equal((await ctx.createBookingSession(after,rental,'key')).amount_total,39040);
+  reportedDiscount=0;
+  await assert.rejects(ctx.createBookingSession(after,rental,'key'),/could not confirm/);
+  assert.equal(expired,true);
 });
