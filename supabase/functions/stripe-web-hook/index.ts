@@ -2258,7 +2258,7 @@ async function createRentalChargeCheckout(req: Request, payload: CheckoutPayload
     if (!charge.checkout_creation_token) {
       const { data: claimed, error: claimError } = await adminClient!.from("rental_charge_items")
         .update({ checkout_creation_token: chargeCheckoutToken })
-        .eq("id", charge.id).eq("allocated_payment_cents", charge.allocated_payment_cents).eq("allocated_deposit_cents", charge.allocated_deposit_cents).eq("allocated_waiver_cents", charge.allocated_waiver_cents).is("checkout_creation_token", null)
+        .eq("id", charge.id).eq("total_amount", charge.total_amount).eq("allocated_payment_cents", charge.allocated_payment_cents).eq("allocated_deposit_cents", charge.allocated_deposit_cents).eq("allocated_waiver_cents", charge.allocated_waiver_cents).is("checkout_creation_token", null)
         .in("status", ["pending", "failed", "checkout_open"]).select("id").maybeSingle();
       if (claimError) throw claimError;
       if (!claimed) throw new Error("Another collection started. Refresh before creating a payment link.");
@@ -2600,6 +2600,7 @@ async function chargeSavedCard(req: Request, payload: CheckoutPayload) {
     })
     .eq("id", charge.id)
     .eq("admin_charge_attempts", currentAttempt)
+    .eq("total_amount", charge.total_amount)
     .eq("allocated_payment_cents", charge.allocated_payment_cents)
     .eq("allocated_deposit_cents", charge.allocated_deposit_cents)
     .eq("allocated_waiver_cents", charge.allocated_waiver_cents)
