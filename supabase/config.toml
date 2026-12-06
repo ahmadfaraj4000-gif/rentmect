@@ -31,3 +31,7 @@ verify_jwt = false
 
 [functions.tollspot-sync]
 verify_jwt = false
+
+[functions.cancelled-rental-cleanup]
+# User requests authorize through staff-only RPCs. Cron receives private, single-job capability IDs.
+verify_jwt = false
