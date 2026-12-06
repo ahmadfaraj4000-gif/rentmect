@@ -26,7 +26,7 @@ function setupMobileNavigation() {
   toolbar.prepend(header.querySelector(".logo-wrap").cloneNode(true));
   const socials = document.querySelector(".site-header .rental-social");
   if (socials) dialog.querySelector(".menu-scroll").append(socials.cloneNode(true));
-  dialog.querySelector(".menu-scroll").insertAdjacentHTML('beforeend', '<p class="menu-credit"><span>POWERED BY</span> <a href="https://reimagebs.com" target="_blank" rel="noopener noreferrer">REIMAGE</a></p>');
+  dialog.insertAdjacentHTML('beforeend', '<p class="menu-credit"><span>POWERED BY</span> <a href="https://reimagebs.com" target="_blank" rel="noopener noreferrer">REIMAGE</a></p>');
   document.body.append(dialog);
   trigger.setAttribute("aria-controls", dialog.id);
   trigger.setAttribute("aria-haspopup", "dialog");
