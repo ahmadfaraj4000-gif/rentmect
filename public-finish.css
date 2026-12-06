@@ -682,7 +682,7 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   box-sizing: border-box;
   flex: none;
   width: min(84vw, 100%);
-  margin: clamp(12px, calc(10dvh - 38px), 44px) auto 0;
+  margin: 0 auto max(12px, env(safe-area-inset-bottom));
   border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   padding: 4px 0 0;
   color: inherit;
@@ -718,3 +718,6 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   outline: 2px solid var(--v2-olive-dark);
   outline-offset: 2px;
 }
+
+#mobile-navigation[open] .menu-scroll { min-height: 0; padding-bottom: clamp(12px, calc(10dvh - 38px), 44px); }
+#mobile-navigation[open] .menu-scroll::after { content: none; }
