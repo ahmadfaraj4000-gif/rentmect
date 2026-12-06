@@ -184,7 +184,7 @@ async function reusableCheckout(
         if (existing.metadata?.rental_id !== targetId || existing.metadata?.target_type !== "rental") {
           throw new Error("The previous session does not match this rental.");
         }
-        if (inline && existing.ui_mode === "custom" && existing.client_secret) {
+        if (inline && existing.ui_mode === "custom" && existing.client_secret && existing.payment_method_types.includes("klarna") && existing.payment_method_types.includes("link")) {
           return { url: null, sessionId: existing.id, clientSecret: existing.client_secret };
         }
         await stripe!.checkout.sessions.expire(existing.id);
@@ -2111,14 +2111,15 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
     mode: "payment",
     customer_creation: "always",
     ...(inline ? {
-      ui_mode: "custom" as const, return_url: successUrl, payment_method_types: ["card" as const],
+      ui_mode: "custom" as const, return_url: successUrl, payment_method_types: ["card" as const, "link" as const, "klarna" as const],
+      payment_method_options: {card:{setup_future_usage:"off_session" as const}},
       customer_email: renterEmail,
     } : { success_url: successUrl, cancel_url: cancelUrl }),
     client_reference_id: rental.id,
     metadata,
     payment_intent_data: {
       metadata,
-      setup_future_usage: "off_session",
+      ...(inline ? {} : {setup_future_usage: "off_session" as const}),
       description: `Rent Me CT rental ${rental.id}`,
     },
     line_items: [{
