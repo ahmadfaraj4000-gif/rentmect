@@ -127,3 +127,21 @@ test('the admin coupon survives Identity and Stripe confirms the discounted tota
   await assert.rejects(ctx.createBookingSession(after,rental,'key'),/could not confirm/);
   assert.equal(expired,true);
 });
+
+for (const target of ['extension','charge','allocated_payment']) {
+  test(`existing staff or customer ${target} checkout becomes an on-site payment for the same amount`,async()=>{
+    const meta={target_type:target,user_id:'customer',rental_id:'rental',charge_id:'item',receipt_id:'item',extension_request_id:'item'};
+    const old={id:'cs_old',client_reference_id:'item',metadata:meta,status:'open',payment_status:'unpaid',currency:'usd',amount_total:4500};
+    const replacement={id:'cs_new',client_secret:'secret',amount_total:4500};
+    const calls=[];
+    const query={update(v){assert.equal(v.stripe_checkout_session_id,'cs_new');return this;},eq(){return this;},in(){return this;},select(){return this;},maybeSingle(){calls.push('bound');return {data:{id:'item'}};}};
+    const ctx=vm.createContext({Deno:{env:{get:()=> 'pk_test_fixture'}},adminClient:{from:()=>query},stripe:{checkout:{sessions:{
+      retrieve:async()=>old,listLineItems:async()=>({data:[{amount_total:4500,description:'Trip payment'}]}),
+      create:async params=>{assert.equal(params.ui_mode,'custom');assert.equal(params.line_items[0].price_data.unit_amount,4500);assert.equal(params.metadata,meta);calls.push('created');return replacement;},
+      expire:async()=>{calls.push('expired');},
+    }}}});vm.runInContext(handlers,ctx);
+    await assert.rejects(ctx.inlineOwnedCollection('cs_old',{id:'other',email:'other@example.test'},'https://example.test'),/changed/);assert.deepEqual(calls,[]);
+    const result=await ctx.inlineOwnedCollection('cs_old',{id:'customer',email:'renter@example.test'},'https://example.test');
+    assert.equal(result.amountCents,4500);assert.equal(result.clientSecret,'secret');assert.deepEqual(calls,['created','expired','bound']);
+  });
+}
