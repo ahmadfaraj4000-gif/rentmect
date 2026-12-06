@@ -32,7 +32,7 @@ begin
    perform public.delete_cancelled_checkout(rid,true);
    raise exception 'Unverified checkout deleted';
  exception when raise_exception then if sqlerrm not like 'Close the unpaid%' then raise; end if; end;
- update public.rentals set stripe_checkout_session_id=null where id=rid;
+ update public.rentals set stripe_checkout_session_id=null, payment_amount_cents=37645 where id=rid;
  result:=public.delete_cancelled_checkout(rid,true);
  assert (result->>'deleted')::boolean and not exists(select from public.rentals where id=rid);
  assert exists(select from public.rental_documents where id=license and rental_id is null);
