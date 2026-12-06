@@ -97,9 +97,7 @@ test('discount retry preserves newer payment attempts',async()=>{
 });
 
 test('extension checkout requires the revised signature before contacting Stripe',async()=>{
-  const checkoutHandler = source.slice(source.indexOf('async function createExtensionCheckout('), source.indexOf('async function createAdminExtensionCheckout('))
-    .replace('req: Request, payload: CheckoutPayload, userId: string', 'req, payload, userId')
-    .replaceAll('stripe!', 'stripe');
+  const checkoutHandler = stripTypeScriptTypes(source.slice(source.indexOf('async function createExtensionCheckout('), source.indexOf('async function createAdminExtensionCheckout(')));
   for (const signed of [false, true]) {
     const calls = [];
     const request = {id:'extension',rental_id:'rental',user_id:'customer',status:'approved_pending_payment',payment_status:'pending',

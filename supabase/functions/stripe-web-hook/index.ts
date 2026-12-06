@@ -191,6 +191,8 @@ async function reusableCheckout(
           return { url: null, sessionId: existing.id, clientSecret: existing.client_secret };
         }
         await stripe!.checkout.sessions.expire(existing.id);
+      } else if (existing.status === "open" && existing.ui_mode === "custom" && targetType !== "rental") {
+        return {url:accountLink(existing),sessionId:existing.id,idempotencyKey:`${targetType}-${targetId}-existing`};
       } else if (existing.status === "open" && existing.url) {
         return {
           url: existing.url,
@@ -212,6 +214,61 @@ async function reusableCheckout(
       ? `${targetType}-${targetId}-after-${storedSessionId}`
       : `${targetType}-${targetId}-initial`,
   };
+}
+
+function accountLink(session:Stripe.Checkout.Session) {
+  const url = new URL(Deno.env.get("RENTMECT_CLIENT_PORTAL_URL") || "https://login.rentmect.com");
+  url.searchParams.set("billing","1");
+  url.searchParams.set("statement",session.metadata!.rental_id);
+  return url.toString();
+}
+
+function accountPresentation(email:string,returnUrl:string) {
+  return {ui_mode:"custom" as const, return_url:returnUrl, customer_email:email,
+    payment_method_types:["card","link","klarna"] as Stripe.Checkout.SessionCreateParams.PaymentMethodType[],
+    payment_method_options:{card:{setup_future_usage:"off_session" as const}}};
+}
+
+function inlineAccountSession(session:Stripe.Checkout.Session) {
+  const publishableKey = Deno.env.get("STRIPE_PUBLISHABLE_KEY") || "";
+  if (!session.client_secret || !publishableKey.startsWith(session.livemode ? "pk_live_" : "pk_test_")) {
+    throw new Error("Payment methods could not be loaded. Please retry.");
+  }
+  return {clientSecret:session.client_secret,sessionId:session.id,amountCents:session.amount_total,publishableKey};
+}
+
+// A staff-issued checkout may already own the balance. Retire that link before
+// handing out the replacement secret, and bind only if the same unpaid record still owns it.
+async function inlineOwnedCollection(sessionId:string, user:{id:string;email?:string}, returnUrl:string) {
+  const old = await stripe!.checkout.sessions.retrieve(sessionId);
+  const meta = old.metadata;
+  if (!user.email || !meta || meta.user_id !== user.id || old.status !== "open" ||
+      old.payment_status !== "unpaid" || old.currency !== "usd" || !old.amount_total) {
+    throw new Error("This payment has changed. Refresh your balance.");
+  }
+  if (old.ui_mode === "custom") return inlineAccountSession(old);
+  const allocated = meta.target_type === "allocated_payment";
+  const extension = meta.target_type === "extension";
+  if (!allocated && !extension && meta.target_type !== "charge") throw new Error("Refresh your reservation before paying.");
+  const id = allocated ? meta.receipt_id : extension ? meta.extension_request_id : meta.charge_id;
+  if (!id || old.client_reference_id !== id) throw new Error("Payment details could not be verified.");
+  const lines = await stripe!.checkout.sessions.listLineItems(old.id,{limit:2});
+  const line = lines.data[0];
+  if (lines.data.length !== 1 || line?.amount_total !== old.amount_total) throw new Error("Payment details could not be verified.");
+  const replacement = await stripe!.checkout.sessions.create({
+    mode:"payment",customer_creation:"always",...accountPresentation(user.email,returnUrl),
+    client_reference_id:id,metadata:meta,payment_intent_data:{metadata:meta},
+    line_items:[{quantity:1,price_data:{currency:"usd",unit_amount:old.amount_total,product_data:{name:line.description || "Rent Me CT payment"}}}],
+  },{idempotencyKey:`portal-collection-${old.id}`});
+  const result = inlineAccountSession(replacement);
+  await stripe!.checkout.sessions.expire(old.id);
+  const table = allocated ? "external_payment_receipts" : extension ? "rental_extension_requests" : "rental_charge_items";
+  const {data,error} = await adminClient!.from(table).update({stripe_checkout_session_id:replacement.id})
+    .eq("id",id).eq("stripe_checkout_session_id",old.id)
+    .in("status",allocated ? ["pending"] : extension ? ["approved_pending_payment"] : ["pending","failed","checkout_open"])
+    .select("id").maybeSingle();
+  if (error || !data) throw new Error("Your payment changed. Refresh your balance before continuing.");
+  return result;
 }
 
 async function findActiveAdminInstallment(rentalId: string) {
@@ -1939,6 +1996,7 @@ async function resumeAllocatedCheckout(rentalId: string) {
     const {error}=await adminClient!.rpc('service_confirm_allocated_stripe',{p_id:r.id,p_session:session.id,p_intent:r.stripe_payment_intent_id,p_amount:0,p_currency:'usd',p_cancel:true});
     if(error)throw error;return null;
   }
+  if(session.ui_mode==='custom' && session.status==='open')return {url:accountLink(session),sessionId:session.id};
   if(!session.url)throw new HttpError('Stripe is processing this payment. Check again shortly.',409);
   return {url:session.url,sessionId:session.id};
 }
@@ -2110,7 +2168,7 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
     return await createRentalChargeCheckout(
       req,
       { ...payload, targetType: "charge", chargeId: balanceCharge.id },
-      userId,
+      userId, renterEmail,
     );
   }
   const activeAdminInstallment = await findActiveAdminInstallment(rental.id);
@@ -2284,7 +2342,7 @@ async function resumeAdminInstallmentCheckout(
   if (checkout.status === "complete" || checkout.payment_status === "paid") {
     throw new HttpError("Your payment was received and is being confirmed. Refresh in a moment.", 409);
   }
-  if (checkout.status !== "open" || !checkout.url) {
+  if (checkout.status !== "open" || (!checkout.url && checkout.ui_mode !== "custom")) {
     throw new HttpError("Your payment link has closed. Refresh and try again.", 409);
   }
   if (checkout.mode !== "payment" || checkout.currency !== "usd"
@@ -2296,7 +2354,7 @@ async function resumeAdminInstallmentCheckout(
     throw new HttpError("This payment link could not be verified. Contact Rent Me CT to refresh it.", 409);
   }
   return {
-    url: checkout.url,
+    url: checkout.url || accountLink(checkout),
     sessionId: checkout.id,
     targetType: "charge",
     targetId: installment.id,
@@ -2309,7 +2367,8 @@ async function resumeAdminInstallmentCheckout(
   };
 }
 
-async function createRentalChargeCheckout(req: Request, payload: CheckoutPayload, userId: string) {
+async function createRentalChargeCheckout(req: Request, payload: CheckoutPayload, userId: string, email?: string) {
+  const inline = payload.presentation === "inline" && Boolean(email);
   assertPaymentCreationEnabled();
   if (!payload.chargeId) throw new Error("Rental charge id is required.");
   const { data: charge, error } = await adminClient!
@@ -2390,11 +2449,10 @@ async function createRentalChargeCheckout(req: Request, payload: CheckoutPayload
   const session = await stripe!.checkout.sessions.create({
     mode: "payment",
     customer_creation: "always",
-    success_url: successUrl,
-    cancel_url: cancelUrl,
+    ...(inline ? accountPresentation(email!,successUrl) : {success_url:successUrl,cancel_url:cancelUrl}),
     client_reference_id: charge.id,
     metadata,
-    payment_intent_data: { metadata, setup_future_usage: "off_session" },
+    payment_intent_data: { metadata, ...(inline ? {} : {setup_future_usage:"off_session" as const}) },
     line_items: [{
       quantity: 1,
       price_data: {
@@ -2422,6 +2480,7 @@ async function createRentalChargeCheckout(req: Request, payload: CheckoutPayload
     })
     .eq("id", charge.id);
   if (updateError) throw updateError;
+  if (inline) return inlineAccountSession(session);
   return {
     url: session.url,
     sessionId: session.id,
@@ -2445,7 +2504,8 @@ async function createAdminRentalChargeCheckout(req: Request, payload: CheckoutPa
   return await createRentalChargeCheckout(req, payload, charge.user_id);
 }
 
-async function createExtensionCheckout(req: Request, payload: CheckoutPayload, userId: string) {
+async function createExtensionCheckout(req: Request, payload: CheckoutPayload, userId: string, email?: string) {
+  const inline = payload.presentation === "inline" && Boolean(email);
   if (!adminClient) throw new Error("Payment service is not configured.");
   assertPaymentCreationEnabled();
   if (!payload.extensionRequestId) throw new Error("Extension request id is required.");
@@ -2500,13 +2560,12 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
 
   const session = await stripe!.checkout.sessions.create({
     mode: "payment",
-    success_url: successUrl,
-    cancel_url: cancelUrl,
+    ...(inline ? accountPresentation(email!,successUrl) : {success_url:successUrl,cancel_url:cancelUrl}),
     client_reference_id: request.id,
     metadata,
     payment_intent_data: {
       metadata,
-      setup_future_usage: "off_session",
+      ...(inline ? {} : {setup_future_usage:"off_session" as const}),
       description: `Rent Me CT extension ${request.id}`,
     },
     line_items: [{
@@ -2534,6 +2593,7 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
     })
     .eq("id", request.id);
   if (attachError) throw new Error(attachError.message);
+  if (inline) return inlineAccountSession(session);
 
   return { url: session.url, sessionId: session.id };
 }
@@ -3135,8 +3195,8 @@ async function allocatedStripePayment(req: Request, payload: CheckoutPayload) {
       if(session.status!=='expired')throw new HttpError('Stripe is still processing this payment. Check again before changing it.',409);
       if(pi)await closeTollCollectionPaths(stripe,[{stripe_payment_intent_id:pi}]);
     }else{
-      const {data,error}=await adminClient!.rpc('service_bind_allocated_stripe',{p_id:id,p_session:session.id,p_intent:null,p_url:session.url});
-      if(error)throw error;return {...data,url:session.url};
+      const {data,error}=await adminClient!.rpc('service_bind_allocated_stripe',{p_id:id,p_session:session.id,p_intent:null,p_url:session.url || accountLink(session)});
+      if(error)throw error;return {...data,url:session.url || accountLink(session)};
     }
   }else if(intentId){
     let intent: Stripe.PaymentIntent=await stripe!.paymentIntents.retrieve(intentId);
@@ -3803,11 +3863,14 @@ async function handleApiAction(req: Request) {
   if (!user?.id) return json({ error: "You must be signed in to start checkout." }, 401);
 
   const result = payload.targetType === "extension"
-    ? await createExtensionCheckout(req, payload, user.id)
+    ? await createExtensionCheckout(req, payload, user.id, user.email)
     : payload.targetType === "charge"
-      ? await createRentalChargeCheckout(req, payload, user.id)
+      ? await createRentalChargeCheckout(req, payload, user.id, user.email)
       : await createRentalCheckout(req, payload, user.id, false, user.email);
 
+  if (payload.presentation === "inline" && "url" in result && result.sessionId) {
+    return json(await inlineOwnedCollection(result.sessionId,user,checkoutUrls(req,payload).successUrl));
+  }
   return json(result);
 }
 
