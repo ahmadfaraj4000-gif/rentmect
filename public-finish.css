@@ -729,7 +729,7 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   display: block;
   flex: 0 0 var(--menu-leading-space, 0px);
 }
-.site-header .rental-social img { width: 15.2px; height: 15.2px; }
+.site-header .rental-social img { width: 19px; height: 19px; }
 #mobile-navigation[open] .rental-social img { width: 25.6px; height: 25.6px; }
 #mobile-navigation[open] .menu-close, #mobile-navigation[open] .menu-close:is(:hover, :active, :focus, :focus-visible) {
   appearance: none;
