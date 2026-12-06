@@ -66,6 +66,7 @@ with tempfile.TemporaryDirectory(prefix='rentme-discount-schema-') as temp:
             'supabase/migrations/20261115017000_damage_case_evidence.sql',
             'supabase/migrations/20261206010000_admin_change_additional_charge.sql',
             'supabase/migrations/20261206020000_sync_charge_documents.sql',
+            'supabase/migrations/20261206030000_booking_checkout_reservation.sql',
             'supabase/tests/admin_change_additional_charge.sql',
             'supabase/tests/charge_document_sync.sql',
             'supabase/tests/damage_case_evidence.sql',
