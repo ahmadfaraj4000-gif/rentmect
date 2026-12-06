@@ -741,3 +741,17 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 }
 #mobile-navigation[open] .menu-close:focus-visible { color: var(--v2-olive-dark); }
 #mobile-navigation[open] .menu-close:focus-visible::before, #mobile-navigation[open] .menu-close:focus-visible::after { height: 3px; }
+
+/* Indicate keyboard focus under the header logo without framing the artwork. */
+.site-v2 .site-header > .logo-wrap:focus-visible {
+  position: relative;
+  outline: none;
+}
+.site-v2 .site-header > .logo-wrap:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -4px;
+  border-bottom: 3px solid currentColor;
+  pointer-events: none;
+}
