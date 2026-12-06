@@ -14,6 +14,7 @@ const corsHeaders = {
 
 type CheckoutPayload = {
   action?: "review_deposit" | "admin_create_allocated_stripe" | "admin_charge_allocated_stripe" | "admin_cancel_allocated_stripe" | "admin_record_external_payment" | "admin_cancel_external_payment" | "admin_record_external_tolls" | "admin_cancel_external_tolls" | "merchant_create_checkout" | "create_checkout" | "confirm_checkout" | "admin_create_checkout" | "admin_create_installment_checkout" | "admin_create_charge_checkout" | "admin_create_extension_checkout" | "admin_charge_saved_card" | "admin_waive_rental_charge" | "admin_record_external_charge" | "admin_apply_manual_discount" | "admin_apply_rental_amendment" | "admin_apply_vehicle_swap" | "admin_apply_rental_extension_revision" | "admin_apply_rental_extension" | "admin_record_external_balance" | "refund_rental_payment" | "cancel_before_pickup_refund_deposit" | "release_deposit" | "deduct_deposit_charges" | "settle_deposit_charges" | "release_due_deposits" | "create_identity_verification" | "get_identity_verification";
+  presentation?: "inline";
   targetType?: "rental" | "extension" | "charge";
   rentalId?: string;
   extensionRequestId?: string;
@@ -90,7 +91,7 @@ const IDENTITY_RESULTS_ACCESS_ERROR = "identity_results_access_required";
 function json(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
 
@@ -168,6 +169,7 @@ async function reusableCheckout(
   targetType: "rental" | "extension" | "charge",
   targetId: string,
   expectedAmountCents?: number,
+  inline = false,
 ) {
   if (storedSessionId) {
     try {
@@ -177,6 +179,14 @@ async function reusableCheckout(
         expectedAmountCents !== undefined &&
         Number(existing.amount_total || 0) !== expectedAmountCents
       ) {
+        await stripe!.checkout.sessions.expire(existing.id);
+      } else if (existing.status === "open" && targetType === "rental" && (inline || existing.ui_mode === "custom")) {
+        if (existing.metadata?.rental_id !== targetId || existing.metadata?.target_type !== "rental") {
+          throw new Error("The previous session does not match this rental.");
+        }
+        if (inline && existing.ui_mode === "custom" && existing.client_secret) {
+          return { url: null, sessionId: existing.id, clientSecret: existing.client_secret };
+        }
         await stripe!.checkout.sessions.expire(existing.id);
       } else if (existing.status === "open" && existing.url) {
         return {
@@ -1925,7 +1935,7 @@ async function resumeAllocatedCheckout(rentalId: string) {
   return {url:session.url,sessionId:session.id};
 }
 
-async function createRentalCheckout(req: Request, payload: CheckoutPayload, userId: string, adminAssisted = false) {
+async function createRentalCheckout(req: Request, payload: CheckoutPayload, userId: string, adminAssisted = false, renterEmail?: string) {
   if (!adminClient) throw new Error("Payment service is not configured.");
   assertPaymentCreationEnabled();
   if (!payload.rentalId) throw new Error("Rental id is required.");
@@ -2067,15 +2077,20 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
     };
   }
   if (amountCents < 50) throw new Error("Payment amount is too small for Stripe Checkout.");
+  const inline = !adminAssisted && payload.presentation === "inline";
+  const publishableKey = Deno.env.get("STRIPE_PUBLISHABLE_KEY") || "";
+  if (inline && (!renterEmail || !publishableKey.startsWith(stripeSecretKey.includes("_live_") ? "pk_live_" : "pk_test_"))) {
+    throw new Error("Rental card checkout is not configured for this environment.");
+  }
+  const { successUrl, cancelUrl } = checkoutUrls(req, payload);
   const priorRentalCheckout = await reusableCheckout(
-    rental.stripe_checkout_session_id,
-    "rental",
-    rental.id,
-    amountCents,
+    rental.stripe_checkout_session_id, "rental", rental.id, amountCents, inline,
   );
+  if (inline && priorRentalCheckout.clientSecret) {
+    return { clientSecret: priorRentalCheckout.clientSecret, sessionId: priorRentalCheckout.sessionId, publishableKey, amountCents };
+  }
   if (priorRentalCheckout.url) return { url: priorRentalCheckout.url, sessionId: priorRentalCheckout.sessionId };
 
-  const { successUrl, cancelUrl } = checkoutUrls(req, payload);
   const metadata = {
     target_type: "rental",
     rental_id: rental.id,
@@ -2087,15 +2102,18 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
     manual_discount_value: String(Number(rental.manual_discount_value || 0)),
   };
 
-  const { data: initialCheckoutToken, error: reservationError } = await adminClient.rpc("service_reserve_initial_checkout", {
+  const { data: initialCheckoutToken, error: reservationError } = await adminClient.rpc("service_reserve_booking_checkout", {
+    p_expected_session_id: rental.stripe_checkout_session_id,
     p_rental_id: rental.id, p_user_id: userId, p_amount_cents: amountCents, p_token: crypto.randomUUID(),
   });
   if (reservationError || !initialCheckoutToken) throw new Error(reservationError?.message || "Checkout reservation failed.");
   const session = await stripe!.checkout.sessions.create({
     mode: "payment",
     customer_creation: "always",
-    success_url: successUrl,
-    cancel_url: cancelUrl,
+    ...(inline ? {
+      ui_mode: "custom" as const, return_url: successUrl, payment_method_types: ["card" as const],
+      customer_email: renterEmail,
+    } : { success_url: successUrl, cancel_url: cancelUrl }),
     client_reference_id: rental.id,
     metadata,
     payment_intent_data: {
@@ -2124,6 +2142,7 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
   if (attachError) throw new Error(attachError.message);
 
 
+  if (inline) return { clientSecret: session.client_secret, sessionId: session.id, amountCents, publishableKey };
   return { url: session.url, sessionId: session.id };
 }
 
@@ -2359,10 +2378,10 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
   if (!extensionInsurance) {
     throw new Error("The new proof of insurance for this extension must be approved before payment.");
   }
-  const priorExtensionCheckout = await reusableCheckout(request.stripe_checkout_session_id, "extension", request.id);
+  const amountCents = cents(Number(request.extension_total_amount || 0));
+  const priorExtensionCheckout = await reusableCheckout(request.stripe_checkout_session_id, "extension", request.id, amountCents);
   if (priorExtensionCheckout.url) return { url: priorExtensionCheckout.url, sessionId: priorExtensionCheckout.sessionId };
 
-  const amountCents = cents(Number(request.extension_total_amount || 0));
   if (amountCents < 50) throw new Error("Payment amount is too small for Stripe Checkout.");
 
   const rental = Array.isArray(request.rentals) ? request.rentals[0] : request.rentals;
@@ -2401,7 +2420,7 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
     }],
   }, { idempotencyKey: priorExtensionCheckout.idempotencyKey });
 
-  await adminClient
+  const { error: attachError } = await adminClient
     .from("rental_extension_requests")
     .update({
       payment_provider: "stripe",
@@ -2410,6 +2429,7 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
       payment_currency: "usd",
     })
     .eq("id", request.id);
+  if (attachError) throw new Error(attachError.message);
 
   return { url: session.url, sessionId: session.id };
 }
@@ -3660,7 +3680,7 @@ async function handleApiAction(req: Request) {
     ? await createExtensionCheckout(req, payload, user.id)
     : payload.targetType === "charge"
       ? await createRentalChargeCheckout(req, payload, user.id)
-      : await createRentalCheckout(req, payload, user.id);
+      : await createRentalCheckout(req, payload, user.id, false, user.email);
 
   return json(result);
 }
