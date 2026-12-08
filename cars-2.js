@@ -5,6 +5,7 @@
   const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxbWlrdGVwdGhhYWZ1cHdkbWNsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1ODgxNzgsImV4cCI6MjA5MzE2NDE3OH0.dDM6SSAwd03FLWcdOc8OemcFmZ7yOxKsuPq3qpmqoWI";
   const BOOKING_DEVICE_STORAGE_KEY = "rentmect_booking_device";
   const TEST_VEHICLE_ID = "00000000-0000-4000-8000-000000000015";
+  const LUXURY_BRANDS = new Set(["audi", "bmw", "mercedes", "mercedes-benz", "mercedes benz"]);
   const FALLBACK_IMAGE = "assets/Benz-CLS-AMG-550-224.webp";
   const PORTAL_URL = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname)
     ? `${window.location.protocol}//${window.location.hostname}:5173/`
@@ -416,8 +417,10 @@
       const result = state.availability.get(vehicle.id);
       const terms = [vehicle.name, vehicle.brand, vehicle.model, vehicle.vehicle_type].join(" ").toLowerCase();
       const type = String(vehicle.vehicle_type || "").toLowerCase();
-      const brand = String(vehicle.brand || "").toLowerCase();
-      const filterMatches = state.filter === "all" || brand === state.filter || type.includes(state.filter);
+      const brand = String(vehicle.brand || "").trim().toLowerCase();
+      const filterMatches = state.filter === "all" || (Array.isArray(vehicle.public_filters)
+        ? vehicle.public_filters.includes(state.filter)
+        : brand === state.filter || type.includes(state.filter) || (state.filter === "luxury" && LUXURY_BRANDS.has(brand)));
       return filterMatches && terms.includes(state.search)
         && (!state.availableOnly || state.checking || state.availabilityError || result?.available === true);
     }).sort((a, b) => Number(state.availability.get(b.id)?.available === true)
