@@ -69,7 +69,6 @@ document.addEventListener("DOMContentLoaded", function () {
   setupVehicleGalleries();
   setupReviewCarousel();
   loadAdminVehicleImages();
-  refreshFeaturedRates();
   setupAvailableCars();
   restoreBookingPreview();
   setupContactModal();
@@ -433,30 +432,6 @@ function setupAvailableCars() {
   }
   section.addEventListener("click", prepareLink);
   section.addEventListener("auxclick", prepareLink);
-}
-
-async function refreshFeaturedRates() {
-  const cards = document.querySelectorAll(".featured-price-card[data-vehicle-id]");
-  if (!cards.length) return;
-  const ids = Array.from(cards, card => card.dataset.vehicleId);
-  const query = new URLSearchParams({ select: "id,daily_rate", id: "in.(" + ids.join(",") + ")", published: "eq.true" });
-  try {
-    const response = await fetchWithDeadline(SITE_VEHICLES_API_URL + "?" + query, {
-      headers: { apikey: SITE_PROMOTIONS_ANON_KEY, Authorization: "Bearer " + SITE_PROMOTIONS_ANON_KEY },
-    });
-    if (!response.ok) return;
-    const rates = new Map((await response.json()).map(vehicle => [vehicle.id, vehicle.daily_rate]));
-    const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0 });
-    for (const card of cards) {
-      const rate = rates.get(card.dataset.vehicleId);
-      const price = card.querySelector(".featured-rental-price");
-      if (!price) continue;
-      if (Number.isFinite(rate) && rate > 0) price.textContent = currency.format(3 * rate);
-      else price.parentElement.textContent = "Rate unavailable";
-    }
-  } catch {
-    // Keep the published three-day prices when the fleet service is offline.
-  }
 }
 
 async function loadAdminVehicleImages() {
