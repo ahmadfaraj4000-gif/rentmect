@@ -1374,7 +1374,7 @@ function startBooking(event) {
     returnTimeCustomized: quickBookingReturnTimeCustomized ? "1" : "0",
   });
   updateQuickBookingSummary("Loading vehicles available for your dates…", "valid");
-  window.location.href = window.RentMePublicTrip.createHandoff(new URL(`${ACTIVE_BOOKING_PAGE_PATH}?${params.toString()}`, window.location.href)).href;
+  window.location.href = window.RentMePublicTrip.createHandoff(new URL(`${ACTIVE_BOOKING_PAGE_PATH}?${params.toString()}#fleet-results`, window.location.href)).href;
 }
 
 function formatDate(value) {

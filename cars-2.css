@@ -334,6 +334,14 @@
   margin-right: auto;
 }
 
+#fleet-results { scroll-margin-top: 20px; }
+
+@media (min-width: 761px) {
+  #fleet-results {
+    scroll-margin-top: calc(var(--promo-header-height, 72px) + var(--promo-banner-height, 0px) + 24px);
+  }
+}
+
 .cars2-fleet-tools {
   display: flex;
   align-items: center;
