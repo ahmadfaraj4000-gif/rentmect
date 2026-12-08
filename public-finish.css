@@ -313,7 +313,9 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 .site-v2 .featured-price-card { display: flex; flex-direction: column; }
 .featured-car-photo { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
 .site-v2 .featured-price-card .vehicle-body { display: flex; flex-direction: column; flex: 1; padding: 18px 20px; text-align: left; }
-.site-v2 .featured-price-card[data-vehicle-id] .vehicle-body > .btn-primary { margin-top: auto; }
+.featured-fleet-action { text-align: center; margin-top: clamp(28px, 4vw, 48px); }
+.site-v2 .featured-fleet-action .btn-primary { color: #fff; background: #000; border-color: #000; }
+.site-v2 .featured-fleet-action .btn-primary:hover { background: #252525; }
 .site-v2 .featured-price-card h3 { margin: 0; font-size: clamp(19px, 2vw, 24px); line-height: 1.2; }
 .site-v2 .featured-price-card p { margin: 6px 0 18px; font-size: 15px; line-height: 1.4; }
 /* Reserve the image and controls while live availability is pending. */
@@ -489,16 +491,6 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   .site-v2 .featured-price-card p,
   .site-v2 .insurance-card p { font-size: 14px; line-height: 1.45; }
   .site-v2 .featured-price-card[data-vehicle-id]:hover { transform: none; }
-  .site-v2 .featured-price-card[data-vehicle-id] .vehicle-body > .btn-primary {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 6px 4px;
-    text-align: center;
-    font-size: 13px;
-    line-height: 1.25;
-  }
   .site-v2 .insurance-card .btn-primary { margin-top: auto; padding: 8px 4px; white-space: normal; text-align: center; font-size: 13px; min-height: 44px; }
   .site-v2 .insurance-card span { font-size: 11px; letter-spacing: 0.04em; }
   .site-v2 .insurance-card .insurance-recommended-badge,
