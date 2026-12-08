@@ -488,6 +488,17 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   .site-v2 .cars2-insurance-grid strong { font-size: clamp(16px, 4vw, 20px); overflow-wrap: anywhere; }
   .site-v2 .featured-price-card p,
   .site-v2 .insurance-card p { font-size: 14px; line-height: 1.45; }
+  .site-v2 .featured-price-card[data-vehicle-id]:hover { transform: none; }
+  .site-v2 .featured-price-card[data-vehicle-id] .vehicle-body > .btn-primary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 6px 4px;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.25;
+  }
   .site-v2 .insurance-card .btn-primary { margin-top: auto; padding: 8px 4px; white-space: normal; text-align: center; font-size: 13px; min-height: 44px; }
   .site-v2 .insurance-card span { font-size: 11px; letter-spacing: 0.04em; }
   .site-v2 .insurance-card .insurance-recommended-badge,
