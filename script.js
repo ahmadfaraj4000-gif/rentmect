@@ -766,7 +766,9 @@ function setupWeekendPromoBannerLayout() {
   const banner = document.querySelector(".promo-banner:not([hidden])");
   if (!banner) return;
 
+  const header = banner.previousElementSibling?.closest(".site-header");
   const syncBannerHeight = () => {
+    if (header) document.body.style.setProperty("--promo-header-height", `${header.getBoundingClientRect().height}px`);
     document.body.style.setProperty("--promo-banner-height", `${Math.ceil(banner.getBoundingClientRect().height)}px`);
   };
 
@@ -776,6 +778,7 @@ function setupWeekendPromoBannerLayout() {
   if ("ResizeObserver" in window) {
     weekendPromoBannerObserver = new ResizeObserver(syncBannerHeight);
     weekendPromoBannerObserver.observe(banner);
+    if (header) weekendPromoBannerObserver.observe(header, { box: "border-box" });
   } else {
     weekendPromoBannerResizeHandler = syncBannerHeight;
     window.addEventListener("resize", weekendPromoBannerResizeHandler);
@@ -791,6 +794,7 @@ function teardownWeekendPromoBannerLayout() {
   }
   document.body.classList.remove("promo-banner-active");
   document.body.style.removeProperty("--promo-banner-height");
+  document.body.style.removeProperty("--promo-header-height");
 }
 
 async function copyWeekendPromoCode(button) {
