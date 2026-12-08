@@ -764,8 +764,7 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
   .site-v2.home-page .vehicles-preview { padding-top: 24px; }
   .vehicles-preview .section-heading { margin-bottom: 16px; }
   .site-v2 .vehicles-preview .section-heading h2 { margin-top: 0; font-size: clamp(28px, 2.5vw, 36px); }
-  .vehicles-preview .vehicle-grid { max-width: 1040px; margin-inline: auto; }
-  .vehicles-preview .featured-car-photo { aspect-ratio: 16 / 9; }
+  .vehicles-preview .featured-car-photo { aspect-ratio: 16 / 9; max-height: 139px; }
   .site-v2 .vehicles-preview .vehicle-body { padding: 12px 16px; }
   .site-v2 .vehicles-preview .vehicle-body h3 { font-size: 20px; }
   .site-v2 .vehicles-preview .vehicle-body p { margin: 4px 0 0; }
