@@ -313,6 +313,7 @@ body { padding-bottom: calc(var(--consent-clearance, 0px) + env(safe-area-inset-
 .site-v2 .featured-price-card { display: flex; flex-direction: column; }
 .featured-car-photo { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
 .site-v2 .featured-price-card .vehicle-body { display: flex; flex-direction: column; flex: 1; padding: 18px 20px; text-align: left; }
+.site-v2 .featured-price-card[data-vehicle-id] .vehicle-body > .btn-primary { margin-top: auto; }
 .site-v2 .featured-price-card h3 { margin: 0; font-size: clamp(19px, 2vw, 24px); line-height: 1.2; }
 .site-v2 .featured-price-card p { margin: 6px 0 18px; font-size: 15px; line-height: 1.4; }
 /* Reserve the image and controls while live availability is pending. */
