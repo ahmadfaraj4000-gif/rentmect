@@ -417,7 +417,9 @@
       const terms = [vehicle.name, vehicle.brand, vehicle.model, vehicle.vehicle_type].join(" ").toLowerCase();
       const type = String(vehicle.vehicle_type || "").toLowerCase();
       const brand = String(vehicle.brand || "").toLowerCase();
-      const filterMatches = state.filter === "all" || brand === state.filter || type.includes(state.filter);
+      const filterMatches = state.filter === "all" || (Array.isArray(vehicle.public_filters)
+        ? vehicle.public_filters.includes(state.filter)
+        : brand.trim() === state.filter || type.includes(state.filter));
       return filterMatches && terms.includes(state.search)
         && (!state.availableOnly || state.checking || state.availabilityError || result?.available === true);
     }).sort((a, b) => Number(state.availability.get(b.id)?.available === true)
