@@ -614,7 +614,7 @@ function createPromotionPopup() {
         <p>Offer ends in</p>
         <div class="promo-countdown" data-promo-countdown aria-label="Time remaining in promotion"></div>
       </div>
-      <a class="promo-cta" data-promo-cta><span data-promo-cta-label></span> <span aria-hidden="true">→</span></a>
+      <a class="promo-cta" data-promo-cta><span data-promo-cta-label></span></a>
       <p class="promo-fine-print" data-promo-fine-print></p>
     </div>`;
   document.body.appendChild(modal);
