@@ -85,7 +85,7 @@
     filter: "all",
     search: "",
     availableOnly: url.searchParams.get("available") === "1",
-    pricingDays: 3,
+    pricingDays: 1,
     checking: false,
     loading: true,
     starting: false,
@@ -197,7 +197,7 @@
       renderVehicles();
     });
     elements.cars2RentalLength.addEventListener("change", (event) => {
-      state.pricingDays = Math.max(1, Number(event.target.value) || 3);
+      state.pricingDays = Math.max(1, Number(event.target.value) || 1);
       renderVehicles();
     });
     elements.cars2AvailableOnly.addEventListener("click", () => {
@@ -463,8 +463,9 @@
         : result?.reason
           ? `Unavailable: ${result.reason}`
           : "Unavailable";
-    const pricingDays = Math.max(1, Number(state.pricingDays) || 3);
-    const displayedPrice = Number(vehicle.daily_rate || 0) * pricingDays;
+    const pricingDays = Math.max(1, Number(state.pricingDays) || 1);
+    const dailyRate = Number(vehicle.daily_rate || 0);
+    const displayedPrice = dailyRate * pricingDays;
     const images = vehicleImages(vehicle);
     const highlights = vehicleHighlights(vehicle);
     return `
@@ -491,7 +492,9 @@
           <ul>
             ${highlights.map((feature) => `<li>${escapeHtml(feature)}</li>`).join("")}
           </ul>
-          <p class="cars2-card-price"><strong>${money(displayedPrice)}</strong><span>/ ${pricingDays} ${pricingDays === 1 ? "day" : "days"}</span></p>
+          <p class="cars2-card-price"><strong>${money(displayedPrice)}</strong><span>/ ${pricingDays} ${pricingDays === 1 ? "day" : "days"}</span>
+            ${pricingDays !== 7 ? `<span class="cars2-weekly-rate">${money(dailyRate * 7)} / week</span>` : ""}
+          </p>
           <button class="cars2-card-button" type="button" data-vehicle-id="${escapeHtml(vehicle.id)}" ${checking || !available ? "disabled" : ""}>
             ${checking ? "Checking dates…" : unknown ? "Check dates" : available ? "View & book" : "Unavailable"}
           </button>
