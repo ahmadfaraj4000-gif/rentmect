@@ -225,7 +225,14 @@ async function processOutbox(limit = 25, balanceJobId?: string) {
       const breakdown = job.email_type === "renter_balance_statement" ? balanceBreakdown(variables.statement) : undefined;
       const financial = financialEmail(job.email_type, template.template_key, template.subject, template.text_body);
       const rental = financial && job.rental_id ? await emailRental(job.rental_id, job.user_id) : null;
-      if (rental && String(rental.profiles?.email || rental.customer_email_snapshot || "").trim().toLowerCase() !== String(job.recipient_email).trim().toLowerCase()) throw Error("Rental recipient changed. Review the queued email.");
+      if (rental && String(rental.profiles?.email || rental.customer_email_snapshot || "").trim().toLowerCase() !== String(job.recipient_email).trim().toLowerCase()) {
+        const isBookingDocument = ["booking_confirmation", "signed_renter_copy"].includes(job.email_type);
+        if (!isBookingDocument) throw Error("Rental recipient changed. Review the queued email.");
+        const {data: destination, error} = await adminClient!.from("rental_receipt_destinations").select("email")
+          .eq("rental_id", job.rental_id).eq("user_id", job.user_id).maybeSingle();
+        if (error) throw error;
+        if (destination?.email !== job.recipient_email) throw Error("Booking document recipient changed.");
+      }
       const details = reservationEmail(rental,escapeHtml);
       const html = renderTransactionalHtml(template, variables, breakdown, details.html);
       const text = breakdown ? String(template.text_body || "{{statement}}").replace(/{{\s*(\w+)\s*}}/g, (_, key) => key === "statement" ? balanceText(breakdown) : String(variables[key] ?? "")) : render(template.text_body || template.subject, variables);
