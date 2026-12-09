@@ -3,3 +3,7 @@ exclude:
   - supabase/
   - node_modules/
   - vendor/
+  - "*.md"
+  - "*.MD"
+  - docs/
+  - tools/
