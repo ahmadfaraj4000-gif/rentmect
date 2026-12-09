@@ -1793,8 +1793,8 @@ body.cars2-modal-open {
   }
 }
 
-.cars2-coupon { margin-block: 1rem; }
-.cars2-coupon label { display:block; font-weight:600; }
-.cars2-coupon div { display:flex; gap:.4rem; margin-block:.35rem; }
-.cars2-coupon input { min-width:0; width:10rem; border:1px solid #85948c; border-radius:.4rem; padding:.5rem; font:inherit; }
-.cars2-coupon button { border:1px solid #416653; border-radius:.4rem; background:white; color:#204c37; padding:.55rem; font:inherit; cursor:pointer; }
+.cars2-coupon { margin-block: .6rem; }
+.cars2-coupon label { display:block; font-size:.8rem; font-weight:600; }
+.cars2-coupon div { display:flex; align-items:center; gap:.35rem; margin-block:.2rem; }
+.cars2-coupon input { box-sizing:border-box; min-width:0; width:8.5rem; height:2.25rem; border:1px solid #85948c; border-radius:.35rem; padding:0 .45rem; font:inherit; }
+.cars2-coupon button { width:auto; min-height:2.25rem; border:1px solid #97a89e; border-radius:.35rem; background:white; color:#204c37; padding:0 .55rem; font-weight:600; font-family:inherit; font-size:.8rem; cursor:pointer; }

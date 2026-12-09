@@ -35,3 +35,7 @@ verify_jwt = false
 [functions.cancelled-rental-cleanup]
 # User requests authorize through staff-only RPCs. Cron receives private, single-job capability IDs.
 verify_jwt = false
+
+[auth.email.template.email_change]
+subject = "Your Rent Me CT email verification code"
+content_path = "./supabase/templates/confirm-email.html"
