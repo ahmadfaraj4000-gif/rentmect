@@ -77,7 +77,7 @@
     quote: null,
     quoteLoading: false,
     quoteRequest: 0,
-    couponCode: sanitizePromo(url.searchParams.get("promo")),
+    couponCode: "",
     vehicles: [],
     availability: new Map(),
     availabilityError: "",
@@ -862,7 +862,7 @@
       portalUrl.searchParams.set("holdExpires", checkout.expires_at || new Date(Date.now() + 25 * 60000).toISOString());
       portalUrl.searchParams.set("abandonToken", abandonToken);
       const promo = state.couponCode;
-      if (promo) portalUrl.searchParams.set("promo", promo);
+      if (promo) portalUrl.searchParams.set("appliedCoupon", promo);
       window.location.assign(portalUrl.toString());
     } catch (error) {
       state.starting = false;
@@ -1275,10 +1275,6 @@
 
   function money(value) {
     return Number(value || 0).toLocaleString("en-US", { style: "currency", currency: "USD" });
-  }
-
-  function sanitizePromo(value) {
-    return String(value || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
   }
 
   function isUuid(value) {

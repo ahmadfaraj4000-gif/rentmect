@@ -112,7 +112,7 @@ check('Dynamic promotion surfaces retain copy-code and CTA behavior',
   read('script.js').includes('function createPromotionPopup()')
   && read('script.js').includes('function createPromotionBanner()')
   && read('script.js').includes('copyWeekendPromoCode(button)')
-  && read('script.js').includes('destination.searchParams.set("promo", promotion.coupon_code)'));
+  && !read('script.js').includes('destination.searchParams.set("promo", promotion.coupon_code)'));
 check('Homepage uses the clean logo-free showroom background',
   fs.existsSync(path.join(root, 'assets', 'background-clean.webp'))
   && read('site-v2.css').includes('url("assets/background-clean.webp") center / cover no-repeat'));
@@ -149,7 +149,7 @@ includes('cars-2.js', 'get_admin_calendar_fleet_availability', 'Cars-2 checks li
 includes('cars-2.js', 'create_website_pending_booking', 'Cars-2 creates the database-backed checkout hold');
 includes('cars-2.js', 'NO_LONGER_AVAILABLE', 'Cars-2 protects the final availability race');
 includes('cars-2.js', 'neq.${TEST_VEHICLE_ID}', 'Cars-2 excludes the internal test vehicle');
-includes('cars-2.js', 'portalUrl.searchParams.set("promo", promo)', 'Cars-2 carries promotion codes to checkout');
+includes('cars-2.js', 'portalUrl.searchParams.set("appliedCoupon", promo)', 'Cars-2 carries an applied coupon to checkout');
 includes('cars-2.js', 'Array.from({ length: 4 }', 'Cars-2 retains the four-photo legacy fallback while Supabase is unavailable');
 includes('cars-2.js', 'if (uploaded.length) return [...new Set(uploaded)].slice(0, 20)', 'Cars-2 uses the complete admin-managed Supabase gallery');
 includes('cars-2.js', 'data-gallery-direction', 'Cars-2 fleet cards expose previous and next photo controls');

@@ -658,7 +658,6 @@ function hydratePromotionPopup(modal, promotion) {
   copyButton.setAttribute("aria-label", `Copy discount code ${promotion.coupon_code}`);
   const cta = modal.querySelector("[data-promo-cta]");
   const destination = new URL(resolveBookingPageUrl(safePromotionUrl(promotion.cta_url)), window.location.href);
-  if (promotion.coupon_code) destination.searchParams.set("promo", promotion.coupon_code);
   cta.href = destination.toString();
 }
 

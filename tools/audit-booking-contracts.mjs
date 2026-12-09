@@ -21,7 +21,7 @@ requireText('cars-2.js', '/rest/v1/rpc/get_admin_calendar_fleet_availability', '
 requireText('cars-2.js', '/rest/v1/rpc/create_website_pending_booking', 'Cars-2 creates an atomic pending-booking hold');
 requireText('cars-2.js', 'id: `neq.${TEST_VEHICLE_ID}`', 'Cars-2 excludes the internal Toyota test vehicle');
 requireText('cars-2.js', 'portalUrl.searchParams.set("booking", bookingId)', 'Cars-2 hands the booking id to secure checkout');
-requireText('cars-2.js', 'if (promo) portalUrl.searchParams.set("promo", promo)', 'Cars-2 preserves promotion codes into checkout');
+requireText('cars-2.js', 'if (promo) portalUrl.searchParams.set("appliedCoupon", promo)', 'Cars-2 preserves explicitly applied codes into checkout');
 requireText('cars-2.js', 'data-gallery-direction', 'Cars-2 fleet cards expose interactive galleries');
 requireText('cars-2.js', 'vehicleFeatures(vehicle)', 'Cars-2 cards and booking preview share feature data');
 requireText('cars-2.js', '"Start checkout"', 'Cars-2 vehicle preview has one clear checkout handoff');
