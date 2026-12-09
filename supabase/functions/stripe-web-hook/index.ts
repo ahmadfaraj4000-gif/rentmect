@@ -14,7 +14,7 @@ const corsHeaders = {
 
 type CheckoutPayload = {
   discountCode?: string;
-  action?: "apply_booking_discount" | "review_deposit" | "admin_create_allocated_stripe" | "admin_charge_allocated_stripe" | "admin_cancel_allocated_stripe" | "admin_record_external_payment" | "admin_cancel_external_payment" | "admin_record_external_tolls" | "admin_cancel_external_tolls" | "merchant_create_checkout" | "create_checkout" | "confirm_checkout" | "admin_create_checkout" | "admin_create_installment_checkout" | "admin_create_charge_checkout" | "admin_create_extension_checkout" | "admin_charge_saved_card" | "admin_waive_rental_charge" | "admin_record_external_charge" | "admin_apply_manual_discount" | "admin_apply_rental_amendment" | "admin_apply_vehicle_swap" | "admin_apply_rental_extension_revision" | "admin_apply_rental_extension" | "admin_record_external_balance" | "refund_rental_payment" | "cancel_before_pickup_refund_deposit" | "release_deposit" | "deduct_deposit_charges" | "settle_deposit_charges" | "release_due_deposits" | "create_identity_verification" | "get_identity_verification";
+  action?: "prepare_booking_checkout" | "apply_booking_discount" | "review_deposit" | "admin_create_allocated_stripe" | "admin_charge_allocated_stripe" | "admin_cancel_allocated_stripe" | "admin_record_external_payment" | "admin_cancel_external_payment" | "admin_record_external_tolls" | "admin_cancel_external_tolls" | "merchant_create_checkout" | "create_checkout" | "confirm_checkout" | "admin_create_checkout" | "admin_create_installment_checkout" | "admin_create_charge_checkout" | "admin_create_extension_checkout" | "admin_charge_saved_card" | "admin_waive_rental_charge" | "admin_record_external_charge" | "admin_apply_manual_discount" | "admin_apply_rental_amendment" | "admin_apply_vehicle_swap" | "admin_apply_rental_extension_revision" | "admin_apply_rental_extension" | "admin_record_external_balance" | "refund_rental_payment" | "cancel_before_pickup_refund_deposit" | "release_deposit" | "deduct_deposit_charges" | "settle_deposit_charges" | "release_due_deposits" | "create_identity_verification" | "get_identity_verification";
   presentation?: "inline";
   targetType?: "rental" | "extension" | "charge";
   rentalId?: string;
@@ -223,8 +223,8 @@ function accountLink(session:Stripe.Checkout.Session) {
   return url.toString();
 }
 
-function accountPresentation(email:string,returnUrl:string) {
-  return {ui_mode:"custom" as const, return_url:returnUrl, customer_email:email,
+function accountPresentation(email:string | undefined,returnUrl:string) {
+  return {ui_mode:"custom" as const, return_url:returnUrl, customer_email:email || undefined,
     payment_method_types:["card","link","klarna"] as Stripe.Checkout.SessionCreateParams.PaymentMethodType[],
     payment_method_options:{card:{setup_future_usage:"off_session" as const}}};
 }
@@ -242,7 +242,7 @@ function inlineAccountSession(session:Stripe.Checkout.Session) {
 async function inlineOwnedCollection(sessionId:string, user:{id:string;email?:string}, returnUrl:string) {
   const old = await stripe!.checkout.sessions.retrieve(sessionId);
   const meta = old.metadata;
-  if (!user.email || !meta || meta.user_id !== user.id || old.status !== "open" ||
+  if (!meta || meta.user_id !== user.id || old.status !== "open" ||
       old.payment_status !== "unpaid" || old.currency !== "usd" || !old.amount_total) {
     throw new Error("This payment has changed. Refresh your balance.");
   }
@@ -2049,14 +2049,18 @@ function bookingCheckoutParams(rental:BookingRental, renterEmail:string | undefi
   const vehicle = Array.isArray(rental.vehicles) ? rental.vehicles[0] : rental.vehicles;
   const securityDeposit = Number(rental.security_deposit || 0);
   const discount = bookingDiscount(rental);
-  if (inline && rental.source_pending_booking_id) {
+  if (inline) {
     // Identity redirects discard transient URL parameters. Use the same payment return on both visits.
     const canonical = new URL(successUrl);
     canonical.search = "";
     canonical.hash = "";
     canonical.searchParams.set("preview","1");
-    canonical.searchParams.set("source","cars2");
-    canonical.searchParams.set("booking",rental.source_pending_booking_id);
+    if (rental.source_pending_booking_id) {
+      canonical.searchParams.set("source","cars2");
+      canonical.searchParams.set("booking",rental.source_pending_booking_id);
+    } else {
+      canonical.searchParams.set("resumeRental",rental.id);
+    }
     canonical.searchParams.set("payment","stripe_success");
     successUrl = canonical.toString() + "&session_id={CHECKOUT_SESSION_ID}";
   }
@@ -2077,7 +2081,7 @@ function bookingCheckoutParams(rental:BookingRental, renterEmail:string | undefi
     ...(inline ? {
       ui_mode: "custom" as const, return_url: successUrl, payment_method_types: ["card" as const, "link" as const, "klarna" as const],
       payment_method_options: {card:{setup_future_usage:"off_session" as const}},
-      customer_email: renterEmail,
+      customer_email: renterEmail || undefined,
     } : { success_url: successUrl, cancel_url: cancelUrl }),
     client_reference_id: rental.id,
     ...(discount.cents > 0 ? {discounts:[{coupon:`rentmect-${discount.code}-usd-${discount.cents}`}]} : {}),
@@ -2110,9 +2114,9 @@ async function bookingFingerprint(params: Stripe.Checkout.SessionCreateParams, r
 }
 
 async function prepareBookingDuringIdentity(req:Request, payload:CheckoutPayload, user:{id:string;email?:string}) {
-  if (!payload.rentalId || !user.email) return;
+  if (!payload.rentalId) return;
   const {data:rental,error} = await loadBookingForCheckout(payload.rentalId);
-  if (error || !rental || rental.user_id !== user.id || !rental.source_pending_booking_id ||
+  if (error || !rental || rental.user_id !== user.id ||
       rental.merchant_id || rental.vehicle_id === BOOKING_FLOW_TEST_VEHICLE_ID || rental.stripe_checkout_session_id ||
       !["pending","documents_needed","document_review","approved"].includes(rental.status) ||
       !["pending","unpaid","not_due"].includes(rental.payment_status || "pending")) return;
@@ -2260,7 +2264,7 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
   if (amountCents < 50) throw new Error("Payment amount is too small for Stripe Checkout.");
   const inline = !adminAssisted && payload.presentation === "inline";
   const publishableKey = Deno.env.get("STRIPE_PUBLISHABLE_KEY") || "";
-  if (inline && (!renterEmail || !publishableKey.startsWith(stripeSecretKey.includes("_live_") ? "pk_live_" : "pk_test_"))) {
+  if (inline && !publishableKey.startsWith(stripeSecretKey.includes("_live_") ? "pk_live_" : "pk_test_")) {
     throw new Error("Rental card checkout is not configured for this environment.");
   }
   const { successUrl, cancelUrl } = checkoutUrls(req, payload);
@@ -2279,7 +2283,7 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
   if (reservationError || !initialCheckoutToken) throw new Error(reservationError?.message || "Checkout reservation failed.");
   const params = bookingCheckoutParams(rental, renterEmail, amountCents, successUrl, cancelUrl, inline);
   let prepared: Stripe.Checkout.Session | null = null;
-  if (inline && rental.source_pending_booking_id && !rental.stripe_checkout_session_id) {
+  if (inline && !rental.stripe_checkout_session_id) {
     const fingerprint = await bookingFingerprint(params, rental);
     const {data: draft} = await adminClient.from("booking_payment_preparations")
       .select("session_id").eq("rental_id",rental.id).eq("fingerprint",fingerprint)
@@ -2368,7 +2372,7 @@ async function resumeAdminInstallmentCheckout(
 }
 
 async function createRentalChargeCheckout(req: Request, payload: CheckoutPayload, userId: string, email?: string) {
-  const inline = payload.presentation === "inline" && Boolean(email);
+  const inline = payload.presentation === "inline";
   assertPaymentCreationEnabled();
   if (!payload.chargeId) throw new Error("Rental charge id is required.");
   const { data: charge, error } = await adminClient!
@@ -2449,7 +2453,7 @@ async function createRentalChargeCheckout(req: Request, payload: CheckoutPayload
   const session = await stripe!.checkout.sessions.create({
     mode: "payment",
     customer_creation: "always",
-    ...(inline ? accountPresentation(email!,successUrl) : {success_url:successUrl,cancel_url:cancelUrl}),
+    ...(inline ? accountPresentation(email,successUrl) : {success_url:successUrl,cancel_url:cancelUrl}),
     client_reference_id: charge.id,
     metadata,
     payment_intent_data: { metadata, ...(inline ? {} : {setup_future_usage:"off_session" as const}) },
@@ -2505,7 +2509,7 @@ async function createAdminRentalChargeCheckout(req: Request, payload: CheckoutPa
 }
 
 async function createExtensionCheckout(req: Request, payload: CheckoutPayload, userId: string, email?: string) {
-  const inline = payload.presentation === "inline" && Boolean(email);
+  const inline = payload.presentation === "inline";
   if (!adminClient) throw new Error("Payment service is not configured.");
   assertPaymentCreationEnabled();
   if (!payload.extensionRequestId) throw new Error("Extension request id is required.");
@@ -2560,7 +2564,7 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
 
   const session = await stripe!.checkout.sessions.create({
     mode: "payment",
-    ...(inline ? accountPresentation(email!,successUrl) : {success_url:successUrl,cancel_url:cancelUrl}),
+    ...(inline ? accountPresentation(email,successUrl) : {success_url:successUrl,cancel_url:cancelUrl}),
     client_reference_id: request.id,
     metadata,
     payment_intent_data: {
@@ -3841,6 +3845,14 @@ async function handleApiAction(req: Request) {
     const { data: customerAuth, error: customerAuthError } = await adminClient.auth.admin.getUserById(rental.user_id);
     if (customerAuthError || !customerAuth.user) return json({ error: "Payment cannot be started for a deleted customer account." }, 409);
     return json(await createRentalCheckout(req, payload, rental.user_id, true));
+  }
+
+  if (payload.action === "prepare_booking_checkout") {
+    const user = await getUser(req);
+    if (!user?.id) throw new HttpError("Sign in to prepare checkout.", 401);
+    assertPaymentCreationEnabled();
+    await prepareBookingDuringIdentity(req, payload, user);
+    return json({prepared:true});
   }
 
   if (payload.action === "create_identity_verification") {
