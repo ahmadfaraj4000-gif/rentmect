@@ -485,12 +485,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 28px;
-  width: min(1240px, calc(100% - 40px));
+  gap: 12px;
+  /* Align with the date form inside the availability card's border and padding. */
+  width: min(1194px, calc(100% - 86px));
   margin: 40px auto 18px;
-  padding: 20px;
+  padding: 12px clamp(30px, 4vw, 60px);
   border: 1px solid #d6dfd0;
-  border-radius: 13px;
+  border-radius: 999px;
   background: #f7f9f4;
   color: #354039;
 }
@@ -525,11 +526,50 @@
   letter-spacing: 0.01em;
 }
 
-.cars2-insurance-top-copy > p:last-child {
+.cars2-insurance-top-copy ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 24px;
   margin: 0;
-  color: var(--cars2-copy);
-  font-size: 14px;
-  line-height: 1.55;
+  padding-inline-start: 20px;
+  list-style: disc;
+  color: var(--cars2-ink);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.cars2-insurance-top-copy li:first-child {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 961px) {
+  .cars2-insurance-top-note {
+    padding-block: 7px;
+  }
+
+  .cars2-insurance-top-copy ul {
+    row-gap: 1px;
+    line-height: 1.3;
+  }
+}
+
+@media (max-width: 900px) {
+  .cars2-insurance-top-note {
+    border-radius: 32px;
+    padding-inline: 18px;
+  }
+}
+
+@media (max-width: 620px) {
+  .cars2-insurance-top-note {
+    width: calc(100% - 62px);
+  }
+}
+
+@media (max-width: 409px) {
+  .cars2-insurance-top-copy ul {
+    grid-template-columns: 1fr;
+  }
 }
 
 .cars2-insurance-top-actions {
@@ -1398,13 +1438,15 @@ body.cars2-modal-open {
   border: 0 !important;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 900px) {
   .cars2-insurance-top-note {
     align-items: flex-start;
     flex-direction: column;
     margin-top: 24px;
   }
+}
 
+@media (max-width: 960px) {
   .cars2-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1679,7 +1721,6 @@ body.cars2-modal-open {
   .cars2-price-filter,
   .cars2-grid,
   .cars2-status,
-  .cars2-insurance-top-note,
   .cars2-insurance-section,
   .cars2-gallery,
   .cars2-detail-grid {

@@ -235,6 +235,7 @@
       });
       this.close();
       window.requestAnimationFrame(() => this.sync());
+      this.root.dispatchEvent(new Event("booking-dates-applied"));
     }
 
     render() {
