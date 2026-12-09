@@ -820,11 +820,16 @@ body:has(.cars2-photo-viewer[open]) { overflow: hidden; }
 
 .cars2-card-price {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: 2px 6px;
   margin: auto 0 13px;
   padding-top: 14px;
   border-top: 1px solid var(--cars2-line);
+}
+
+.cars2-card-price .cars2-weekly-rate {
+  flex-basis: 100%;
 }
 
 .cars2-card-price strong {
