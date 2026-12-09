@@ -192,6 +192,9 @@
       elements[id].addEventListener("change", () => updateTripFromField(id));
     });
     elements.cars2AvailabilityForm.addEventListener("submit", runAvailabilityCheck);
+    elements.cars2AvailabilityForm.addEventListener("booking-dates-applied", () => {
+      elements.cars2AvailabilityForm.requestSubmit(elements.cars2CheckAvailability);
+    });
     elements.cars2Search.addEventListener("input", (event) => {
       state.search = event.target.value.trim().toLowerCase();
       renderVehicles();
@@ -690,6 +693,7 @@
 
   async function runAvailabilityCheck(event) {
     event?.preventDefault();
+    window.clearTimeout(availabilityTimer);
     elements.cars2CheckAvailability.disabled = true;
     elements.cars2CheckAvailability.textContent = "Checking…";
     try {
