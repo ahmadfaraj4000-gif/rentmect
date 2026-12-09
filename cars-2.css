@@ -1792,3 +1792,9 @@ body.cars2-modal-open {
     font-variant-numeric: lining-nums tabular-nums;
   }
 }
+
+.cars2-coupon { margin-block: 1rem; }
+.cars2-coupon label { display:block; font-weight:600; }
+.cars2-coupon div { display:flex; gap:.4rem; margin-block:.35rem; }
+.cars2-coupon input { min-width:0; width:10rem; border:1px solid #85948c; border-radius:.4rem; padding:.5rem; font:inherit; }
+.cars2-coupon button { border:1px solid #416653; border-radius:.4rem; background:white; color:#204c37; padding:.55rem; font:inherit; cursor:pointer; }
