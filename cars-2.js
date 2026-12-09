@@ -77,6 +77,7 @@
     quote: null,
     quoteLoading: false,
     quoteRequest: 0,
+    couponCode: sanitizePromo(url.searchParams.get("promo")),
     vehicles: [],
     availability: new Map(),
     availabilityError: "",
@@ -102,7 +103,7 @@
     "cars2Thumbnails", "cars2VehicleName", "cars2VehicleMeta",
     "cars2VehicleDescription", "cars2Features", "cars2DailyRate",
     "cars2DetailAvailability", "cars2RentalDays", "cars2RentalSubtotal",
-    "cars2QuoteStatus", "cars2TaxLabel", "cars2Under25Rate", "cars2TaxAmount", "cars2TourismSurcharge",
+    "cars2CouponForm", "cars2Coupon", "cars2ClearCoupon", "cars2CouponResult", "cars2QuoteStatus", "cars2TaxLabel", "cars2Under25Rate", "cars2TaxAmount", "cars2TourismSurcharge",
     "cars2SecurityDeposit", "cars2TotalDueToday", "cars2Under25Quote",
     "cars2Under25Rental", "cars2Under25Tax", "cars2Under25Deposit", "cars2Under25Total",
     "cars2ReviewBar", "cars2ReviewAmount", "cars2ReviewButton", "cars2ReviewTotal",
@@ -283,6 +284,17 @@
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
       });
     });
+    elements.cars2Coupon.value = state.couponCode;
+    function applyCoupon() {
+      state.couponCode = elements.cars2Coupon.value.trim().toUpperCase();
+      elements.cars2Coupon.value = state.couponCode;
+      state.quote = null;
+      hideError(elements.cars2DetailError);
+      refreshSelectedQuote(state.selectedId);
+    }
+    elements.cars2CouponForm.addEventListener("submit", (event) => { event.preventDefault(); applyCoupon(); });
+    elements.cars2ClearCoupon.addEventListener("click", () => { elements.cars2Coupon.value = ""; applyCoupon(); });
+    elements.cars2Coupon.addEventListener("input", renderDetailAvailability);
     elements.cars2BookVehicle.addEventListener("click", startBooking);
     elements.cars2InsuranceReview.addEventListener("click", reviewInsuranceOptions);
     window.addEventListener("popstate", applyUrlState);
@@ -597,7 +609,10 @@
       elements.cars2Under25Deposit.textContent = money(selectedQuote.under_25_security_deposit);
       elements.cars2Under25Total.textContent = money(selectedQuote.under_25_total_due_today);
     }
-    elements.cars2BookVehicle.disabled = state.checking || state.starting || !available || !quoteReady;
+    const editedCoupon = state.couponCode !== elements.cars2Coupon.value.trim().toUpperCase();
+    elements.cars2ClearCoupon.hidden = !state.couponCode && !editedCoupon;
+    elements.cars2CouponResult.textContent = editedCoupon ? "Apply the code to update your total." : quoteReady && selectedQuote.coupon_code ? selectedQuote.coupon_code + " applied to the totals below." : state.couponCode && !state.quoteLoading ? "Coupon unavailable. Check the code or remove it to continue." : "";
+    elements.cars2BookVehicle.disabled = editedCoupon || state.checking || state.starting || !available || !quoteReady;
     elements.cars2BookVehicle.textContent = state.starting
       ? "Starting secure checkout…"
         : state.checking
@@ -789,10 +804,12 @@
   }
 
   async function fetchBookingQuote(vehicleId = null) {
-    const response = await apiFetch("/rest/v1/rpc/get_booking_quote", {
+    const coupon = vehicleId && state.couponCode;
+    const response = await apiFetch(coupon ? "/rest/v1/rpc/get_booking_coupon_quote" : "/rest/v1/rpc/get_booking_quote", {
       method: "POST",
       body: JSON.stringify({
         p_vehicle_id: vehicleId,
+        ...(coupon ? { p_code: coupon } : {}),
         p_pickup_date: state.trip.pickupDate,
         p_pickup_time: state.trip.pickupTime,
         p_return_date: state.trip.returnDate,
@@ -844,7 +861,7 @@
       portalUrl.searchParams.set("source", "cars2");
       portalUrl.searchParams.set("holdExpires", checkout.expires_at || new Date(Date.now() + 25 * 60000).toISOString());
       portalUrl.searchParams.set("abandonToken", abandonToken);
-      const promo = sanitizePromo(url.searchParams.get("promo"));
+      const promo = state.couponCode;
       if (promo) portalUrl.searchParams.set("promo", promo);
       window.location.assign(portalUrl.toString());
     } catch (error) {
