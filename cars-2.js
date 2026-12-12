@@ -866,7 +866,7 @@
       portalUrl.searchParams.set("booking", bookingId);
       portalUrl.searchParams.set("preview", "1");
       portalUrl.searchParams.set("source", "cars2");
-      portalUrl.searchParams.set("holdExpires", checkout.expires_at || new Date(Date.now() + 25 * 60000).toISOString());
+      portalUrl.searchParams.set("holdExpires", checkout.expires_at || new Date(Date.now() + 60 * 60000).toISOString());
       portalUrl.searchParams.set("abandonToken", abandonToken);
       const promo = state.couponCode;
       if (promo) portalUrl.searchParams.set("appliedCoupon", promo);
