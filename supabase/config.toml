@@ -39,3 +39,7 @@ verify_jwt = false
 [auth.email.template.email_change]
 subject = "Your Rent Me CT email verification code"
 content_path = "./supabase/templates/confirm-email.html"
+
+[functions.identity-phone-link]
+# Sending authenticates the renter. Opening requires the one-time SMS token.
+verify_jwt = false
