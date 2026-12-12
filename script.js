@@ -175,29 +175,6 @@ const VEHICLE_GALLERY_JPG_IMAGES = new Set([
   "191-1", "191-2", "210-1", "210-2", "225-2", "321-1",
   "451-2", "474-1", "649-2", "656-1", "656-2", "656-3",
 ]);
-const DEFAULT_SITE_PROMOTION = {
-  id: "weekend071726",
-  updated_at: "2026-07-19T00:00:00-04:00",
-  coupon_code: "WEEKEND071726",
-  badge_text: "15% OFF",
-  offer_value: "15%",
-  offer_suffix: "off",
-  popup_kicker: "Weekend Special",
-  popup_title: "Your weekend ride just got better.",
-  popup_body: "Book before midnight Monday and use this discount code at checkout.",
-  banner_title: "Weekend special ends Monday at midnight",
-  banner_body: "Use code",
-  cta_label: "Choose Your Car",
-  cta_url: "cars-2.html",
-  fine_print: "Ends at 12:00 AM Tuesday, July 21, 2026 (Eastern)—the end of Monday night. Terms may apply.",
-  starts_at: "2026-07-17T00:00:00-04:00",
-  ends_at: "2026-07-21T00:00:00-04:00",
-  popup_enabled: true,
-  banner_enabled: true,
-  popup_pages: ["index.html"],
-  banner_pages: ["cars-2.html"],
-  active: true,
-};
 let activeSitePromotion = null;
 let activeSitePromotionEnd = null;
 let weekendPromoTimer = null;
@@ -206,8 +183,7 @@ let weekendPromoBannerResizeHandler = null;
 
 async function setupSitePromotion() {
   const currentPage = getCurrentPromotionPage();
-  const result = await fetchSitePromotions();
-  const candidates = result.ok ? result.promotions : [DEFAULT_SITE_PROMOTION];
+  const candidates = await fetchSitePromotions();
   const now = Date.now();
   const promotion = candidates.find((candidate) => promotionTargetsPage(candidate, currentPage, now));
 
@@ -274,10 +250,10 @@ async function fetchSitePromotions() {
     });
     if (!response.ok) throw new Error(`Promotion request failed (${response.status})`);
     const promotions = await response.json();
-    return { ok: true, promotions: Array.isArray(promotions) ? promotions : [] };
+    return Array.isArray(promotions) ? promotions : [];
   } catch (error) {
-    console.warn("Using the built-in promotion because Promotion Manager is unavailable.", error);
-    return { ok: false, promotions: [] };
+    console.warn("Promotion Manager is unavailable.", error);
+    return [];
   }
 }
 
@@ -654,8 +630,13 @@ function hydratePromotionPopup(modal, promotion) {
   setPromotionText(modal, "[data-promo-cta-label]", promotion.cta_label);
   setPromotionText(modal, "[data-promo-fine-print]", promotion.fine_print || formatPromotionEnd(promotion.ends_at));
   const copyButton = modal.querySelector("[data-promo-copy]");
-  copyButton.dataset.promoCopy = promotion.coupon_code;
-  copyButton.setAttribute("aria-label", `Copy discount code ${promotion.coupon_code}`);
+  if (promotion.coupon_code) {
+    copyButton.dataset.promoCopy = promotion.coupon_code;
+    copyButton.setAttribute("aria-label", `Copy discount code ${promotion.coupon_code}`);
+  } else {
+    copyButton.remove();
+  }
+  if (!promotion.offer_value && !promotion.offer_suffix) modal.querySelector(".promo-discount")?.remove();
   const cta = modal.querySelector("[data-promo-cta]");
   const destination = new URL(resolveBookingPageUrl(safePromotionUrl(promotion.cta_url)), window.location.href);
   cta.href = destination.toString();
@@ -668,8 +649,12 @@ function hydratePromotionBanner(banner, promotion) {
   setPromotionText(banner, "[data-promo-banner-body]", promotion.banner_body);
   setPromotionText(banner, "[data-promo-code]", promotion.coupon_code);
   const copyButton = banner.querySelector("[data-promo-copy]");
-  copyButton.dataset.promoCopy = promotion.coupon_code;
-  copyButton.setAttribute("aria-label", `Copy discount code ${promotion.coupon_code}`);
+  if (promotion.coupon_code) {
+    copyButton.dataset.promoCopy = promotion.coupon_code;
+    copyButton.setAttribute("aria-label", `Copy discount code ${promotion.coupon_code}`);
+  } else {
+    copyButton.remove();
+  }
 }
 
 function setPromotionText(container, selector, value) {

@@ -1,6 +1,6 @@
 # Rental Lifecycle Audit
 
-Updated: July 24, 2026
+Checkout deadline reviewed December 11, 2026
 
 ## Production state machine
 
@@ -8,12 +8,11 @@ Updated: July 24, 2026
    - No overlapping rental, admin block, or active website checkout hold.
 2. **Website checkout hold**
    - A selected vehicle is blocked immediately for the requested dates.
-   - The hold lasts 25 minutes and appears in customer and admin availability.
+   - The hold lasts one hour and appears in customer and admin availability.
    - Competing hold/rental creation is serialized with a per-vehicle advisory lock.
 3. **Unpaid reservation**
-   - Website/customer reservations retain the original 25-minute deadline.
-   - Admin-created reservations receive a payment deadline (24 hours by default,
-     shortened for near-term pickup).
+   - Website/customer reservations retain the original one-hour deadline through login, document review, and Stripe checkout. Conversion and page refresh use the stored expiry.
+   - Admin-created reservations receive their configured payment deadline (one hour by default).
    - The every-minute lifecycle sweep cancels unpaid expired reservations even
      if a Stripe Checkout session was opened.
 4. **Paid reservation**
@@ -46,7 +45,7 @@ Updated: July 24, 2026
 ## Blind spots found and corrected
 
 - Website pending bookings previously did not block inventory.
-- Opening Stripe previously prevented the 25-minute expiry worker from
+- Opening Stripe previously prevented the expiry worker from
   cancelling an abandoned unpaid rental.
 - Pending website hold conversion previously occurred across three separate
   requests, leaving race and orphan-rental windows.
