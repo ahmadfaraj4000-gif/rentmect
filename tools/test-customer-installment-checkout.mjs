@@ -145,3 +145,63 @@ for (const target of ['extension','charge','allocated_payment']) {
     assert.equal(result.amountCents,4500);assert.equal(result.clientSecret,'secret');assert.deepEqual(calls,['created','expired','bound']);
   });
 }
+
+const identityHandler = stripTypeScriptTypes(source.slice(source.indexOf('async function requireMatchingStoredIdentity('),
+  source.indexOf('async function handleIdentityVerification(')));
+
+function manualCheckout({ booking = {}, profile = {}, proof = {}, request = false } = {}) {
+  const calls = [];
+  const tables = {
+    rentals: [{ id:'r1', user_id:'u1', booking_source:'admin_manual', merchant_id:null, payment_status:'pending',
+      agreement_signed:true, vehicle_id:'v1', rental_total:100, ...booking }],
+    profiles: [{ id:'u1', date_of_birth:'1990-01-01', phone_verified:true, identity_verification_method:'admin_in_person',
+      identity_verified_by:'staff', identity_verified_at:'time', identity_verification_status:'verified', ...profile }],
+    rental_step_completions: [{ rental_id:'r1', user_id:'u1', step_key:'identity', completion_source:'admin_in_person',
+      completed_by:'staff', completed_at:'time', ...proof }],
+    rental_documents: [{ user_id:'u1', document_type:'license', status:'approved' }],
+    booking_payment_requests: [{id:'offer',rental_id:'r1',user_id:'u1',request:{}}]
+  };
+  const adminClient = {
+    from(table) {
+      let rows = tables[table];
+      return { select(){return this;}, eq(k,v){rows=rows.filter(r=>r[k]===v);return this;},
+        then(resolve){resolve({data:rows});}, single(){return {data:rows[0]};}, maybeSingle(){return this.single();} };
+    },
+    async rpc(name) {
+      calls.push(name);
+      if(name==='prepare_booking_payment_request') throw Error('reached offer preparation');
+      if(['rentmect_insurance_packet_complete','reprice_unpaid_rental_for_verified_dob'].includes(name)) return {data:true};
+      throw Error(name);
+    }
+  };
+  const context = vm.createContext({adminClient, IDENTITY_RESULTS_ACCESS_ERROR:'identity_results_access_required',
+    BOOKING_FLOW_TEST_VEHICLE_ID:'test', assertPaymentCreationEnabled(){}, missingBookingSteps:async()=>[],
+    resumeAllocatedCheckout:async()=>null, cents:n=>Math.round(n*100),
+    checkoutUrls:()=>({}), Deno:{env:{get:()=>''}}, retrieveIdentitySessionForComparison:async()=>({sensitiveResultsAvailable:true}),
+    updateIdentityState:async()=>({verified:true})});
+  vm.runInContext(handlers+'\n'+identityHandler,context);
+  context.findActiveAdminInstallment=async()=>null;
+  context.reusableCheckout=async(_id,_kind,_rental,amount)=>({url:'checkout/'+amount});
+  return {calls,run:()=>context.createRentalCheckout({}, {rentalId:'r1',bookingRequestId:request?'offer':undefined},'u1')};
+}
+
+test('staff-verified manual checkout keeps the agreed amount and still checks documents',async()=>{
+  const f=manualCheckout();
+  assert.equal((await f.run()).url,'checkout/10000');
+  assert.deepEqual(f.calls,['rentmect_insurance_packet_complete']);
+  await assert.rejects(manualCheckout({request:true}).run(),/reached offer preparation/);
+});
+test('staff proof is restricted to the verified customer, reservation, staff and verification event',async()=>{
+  for(const options of [{booking:{booking_source:'website_hold'}},{booking:{merchant_id:'merchant'}},
+    {proof:{rental_id:'other'}},{proof:{user_id:'other'}},{proof:{completed_by:'other'}},
+    {proof:{completed_at:'old'}},{proof:{step_key:'phone'}},{proof:{completion_source:'admin_document_review'}},
+    {profile:{identity_verification_status:'unverified'}},{profile:{identity_verification_method:'stripe'}},
+    {profile:{identity_verification_error_code:'mismatch'}}]){
+    for(const request of options.booking?.merchant_id ? [false] : [true,false]) await assert.rejects(manualCheckout({...options,request}).run(),/Stripe Identity/);
+  }
+});
+test('website checkout still verifies Stripe identity and refreshes age pricing',async()=>{
+  const f=manualCheckout({booking:{booking_source:'website_hold'},profile:{stripe_identity_verification_session_id:'vs_test'}});
+  await f.run();
+  assert.deepEqual(f.calls,['reprice_unpaid_rental_for_verified_dob','rentmect_insurance_packet_complete']);
+});
