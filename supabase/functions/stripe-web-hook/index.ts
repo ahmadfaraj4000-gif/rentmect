@@ -21,6 +21,7 @@ type CheckoutPayload = {
   extensionRequestId?: string;
   chargeId?: string;
   chargeIds?: string[];
+  balanceItems?: BalanceItem[];
   bookingRequestId?: string;
   combinedBookingCents?: number;
   externalPayment?: Record<string, unknown>;
@@ -2024,10 +2025,11 @@ async function requireBookingSteps(rentalId:string) {
 }
 
 async function resumeAllocatedCheckout(rentalId: string, expectedId?:string) {
-  const {data:r,error}=await adminClient!.from('external_payment_receipts').select('id,funding_kind,rental_amount_cents,stripe_checkout_session_id,stripe_payment_intent_id')
+  const {data:r,error}=await adminClient!.from('external_payment_receipts').select('id,funding_kind,rental_amount_cents,stripe_checkout_session_id,stripe_payment_intent_id,request')
     .eq('rental_id',rentalId).eq('status','pending').maybeSingle();
   if(error)throw error;
   if(!r)return null;
+  if(r.request?.balanceItems)throw new HttpError("Resume the open payment in Billing.",409);
   if(expectedId && expectedId!==r.id) throw new HttpError('This payment link has changed. Reopen your current booking.',409);
   if(r.rental_amount_cents>0) await requireBookingSteps(rentalId);
   if(r.funding_kind!=='stripe')throw new HttpError('An external payment is being recorded. Please wait for staff to finish it.',409);
@@ -2707,6 +2709,118 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
   if (inline) return inlineAccountSession(session);
 
   return { url: session.url, sessionId: session.id };
+}
+
+type BalanceItem = {kind:"rental"|"charge"|"extension"; id:string; cents:number; label?:string};
+
+function selectionKey(items:BalanceItem[]) {
+  return items.map(i=>[i.kind,i.id,i.cents].join(":")).sort().join("|");
+}
+
+async function releaseBalanceReservation(id:string, session:string|null) {
+  const {error}=await adminClient!.rpc("service_confirm_allocated_stripe",{
+    p_id:id,p_session:session,p_intent:null,p_amount:0,p_currency:"usd",p_cancel:true,
+  });
+  if(error) {
+    const {data}=await adminClient!.from("external_payment_receipts").select("status").eq("id",id).single();
+    if(data?.status!=="cancelled") throw error;
+  }
+}
+
+// Both a signed Stripe event and a browser return use the same provider proof.
+// One database transaction posts the selected rows and activates the trip change.
+async function confirmBalanceSession(session:Stripe.Checkout.Session) {
+  const meta=session.metadata!;
+  const intent=typeof session.payment_intent==="object" ? session.payment_intent : null;
+  const charge=intent && typeof intent.latest_charge==="object" ? intent.latest_charge : null;
+  if(!intent || !charge || session.payment_status!=="paid" || session.status!=="complete" ||
+      intent.status!=="succeeded" || session.currency!=="usd" || intent.amount_received!==session.amount_total ||
+      session.client_reference_id!==meta.receipt_id) throw new HttpError("Payment is still being verified. Do not pay again.",409);
+  const {data,error}=await adminClient!.rpc("service_confirm_customer_balance",{
+    p_id:meta.receipt_id,p_session:session.id,p_intent:intent.id,p_amount:session.amount_total,
+    p_currency:session.currency,p_customer:typeof session.customer==="string"?session.customer:session.customer?.id||null,
+    p_paid_at:new Date(charge.created*1000).toISOString(),
+  });
+  if(error?.message?.includes("Extension payment window closed") && meta.extension_id){
+    // No component posted. Return the entire capture once, including any extras.
+    const refund=await stripe!.refunds.create({payment_intent:intent.id,metadata:{
+      refund_type:"expired_extension",extension_request_id:meta.extension_id,checkout_session_id:session.id,
+    }},{idempotencyKey:"expired-extension-checkout-"+session.id});
+    await releaseBalanceReservation(meta.receipt_id,session.id);
+    await recordRefundLedger({refund,rentalId:meta.rental_id,paymentIntentId:intent.id,
+      sourceType:"expired_extension",extensionRequestId:meta.extension_id,reason:"Combined checkout completed after the extension deadline."});
+    return {expired:true};
+  }
+  if(error)throw error;
+  return {expired:false,data};
+}
+
+async function createCustomerBalance(req:Request,payload:CheckoutPayload,user:{id:string;email?:string}) {
+  assertPaymentCreationEnabled();
+  const rid=payload.rentalId, items=payload.balanceItems;
+  if(!rid || !Array.isArray(items) || !items.length || items.length>502 ||
+     items.some(i=>!i || !["rental","charge","extension"].includes(i.kind) || !uuidOrNull(i.id) ||
+       !Number.isSafeInteger(i.cents) || i.cents<=0) || new Set(items.map(i=>i.id)).size!==items.length)
+    throw new HttpError("Review your selection.",400);
+  const {data:rental,error}=await loadBookingForCheckout(rid);
+  if(error || !rental || rental.user_id!==user.id || rental.merchant_id)throw new HttpError("Balance unavailable.",403);
+  const extension=items.find(i=>i.kind==="extension");
+  const expected=items.reduce((sum,i)=>sum+i.cents,0);
+  if(expected<50)throw new HttpError("Select at least $0.50.",400);
+  if(extension)await requireMatchingStoredIdentity(user.id,rental);
+  const {data:pending,error:readError}=await adminClient!.from("external_payment_receipts")
+    .select("id,actor_id,request,stripe_checkout_session_id").eq("rental_id",rid).eq("status","pending").maybeSingle();
+  if(readError)throw readError;
+  if(pending){
+    if(pending.actor_id!==user.id || !pending.request.balanceItems || !pending.stripe_checkout_session_id)
+      throw new HttpError("Another payment is in progress. Check your balance before paying.",409);
+    const prior=await stripe!.checkout.sessions.retrieve(pending.stripe_checkout_session_id);
+    if(prior.metadata?.receipt_id!==pending.id || prior.metadata?.user_id!==user.id || prior.metadata?.target_type!=="customer_balance")
+      throw new HttpError("This checkout changed. Refresh your balance.",409);
+    if(prior.status==="complete" || prior.payment_status!=="unpaid")throw new HttpError("Payment is processing. Refresh your balance.",409);
+    if(prior.status==="open" && selectionKey(pending.request.balanceItems)===selectionKey(items)
+        && prior.amount_total===expected && (!prior.metadata.deadline || Date.parse(prior.metadata.deadline)>Date.now()))
+      return inlineAccountSession(prior);
+    await closeTollCollectionPaths(stripe,[{stripe_checkout_session_id:prior.id}]);
+    await releaseBalanceReservation(pending.id,prior.id);
+  }
+  if(extension && items.length===1) {
+    const {data:x}=await adminClient!.from("rental_extension_requests").select("extension_total_amount")
+      .eq("id",extension.id).eq("rental_id",rid).eq("user_id",user.id).single();
+    if(!x || cents(Number(x.extension_total_amount))!==expected)throw new HttpError("Extension changed. Refresh your balance.",409);
+    const result=await createExtensionCheckout(req,{...payload,extensionRequestId:extension.id,presentation:"inline"},user.id,user.email);
+    if("url" in result && result.sessionId)return inlineOwnedCollection(result.sessionId,user,checkoutUrls(req,payload).successUrl);
+    return result;
+  }
+  const {data:reserved,error:reserveError}=await adminClient!.rpc("service_prepare_customer_balance",{
+    p_rental_id:rid,p_user_id:user.id,p_items:items.map(({kind,id,cents})=>({kind,id,cents})),
+  });
+  if(reserveError || !reserved?.receiptId)throw new HttpError("Balance or approval changed. Refresh and review your selection.",409);
+  const id=reserved.receiptId;
+  let session:Stripe.Checkout.Session|undefined;
+  try {
+    if(reserved.total!==expected)throw new Error("The balance changed.");
+    await closeTollCollectionPaths(stripe,reserved.charges);
+    const metadata={target_type:"customer_balance",receipt_id:id,rental_id:rid,user_id:user.id,
+      extension_id:reserved.extensionId||"",deadline:reserved.deadline||""};
+    const summary=reserved.items.map((i:BalanceItem)=>i.label).join(", ").slice(0,350);
+    const expires=Math.floor(Date.now()/1000)+1860;
+    session=await stripe!.checkout.sessions.create({
+      mode:"payment",...accountPresentation(user.email,checkoutUrls(req,payload).successUrl),
+      customer_creation:"always",client_reference_id:id,metadata,expires_at:expires,
+      payment_intent_data:{metadata},line_items:[{quantity:1,price_data:{currency:"usd",unit_amount:reserved.total,
+        product_data:{name:"Rent Me CT — rental balance",description:summary}}}],
+    },{idempotencyKey:"balance-"+id});
+    if(session.amount_total!==expected || session.currency!=="usd")throw new Error("Check the payment amount.");
+    const result=inlineAccountSession(session);
+    const {error:bindError}=await adminClient!.rpc("service_bind_allocated_stripe",{p_id:id,p_session:session.id,p_intent:null,p_url:null});
+    if(bindError)throw bindError;
+    return result;
+  } catch(err) {
+    if(session)await stripe!.checkout.sessions.expire(session.id);
+    await releaseBalanceReservation(id,null);
+    throw err;
+  }
 }
 
 async function createAdminExtensionCheckout(req: Request, payload: CheckoutPayload) {
@@ -3430,6 +3544,13 @@ async function confirmCheckout(req: Request, payload: CheckoutPayload) {
     throw new HttpError("Stripe has not confirmed this payment yet. Refresh in a moment.", 409);
   }
 
+  if(session.metadata?.target_type==="customer_balance") {
+    const meta=session.metadata;
+    if(meta.user_id!==user.id)throw new HttpError("This payment belongs to another account.",403);
+    const result=await confirmBalanceSession(session);
+    if(result.expired)throw new HttpError("The extension expired. A refund was requested for this payment.",409);
+    return {confirmed:true,targetType:meta.extension_id?"extension":"rental",targetId:meta.extension_id||meta.rental_id};
+  }
   if(session.metadata?.target_type==='allocated_payment') {
     const {data:owner,error}=await adminClient!.from('rentals').select('user_id').eq('id',session.metadata.rental_id).single();
     if(error||owner?.user_id!==user.id)throw new HttpError('This payment belongs to another customer.',403);
@@ -4017,6 +4138,7 @@ async function handleApiAction(req: Request) {
   const user = await getUser(req);
   if (!user?.id) return json({ error: "You must be signed in to start checkout." }, 401);
 
+  if(payload.balanceItems!==undefined)return json(await createCustomerBalance(req,payload,user));
   const result = payload.targetType === "extension"
     ? await createExtensionCheckout(req, payload, user.id, user.email)
     : payload.targetType === "charge"
@@ -4049,6 +4171,25 @@ async function handleWebhook(req: Request) {
   }
 
   const allocatedObject = event.data.object as unknown as {metadata?:Record<string,string>};
+  if(allocatedObject.metadata?.target_type==="customer_balance"){
+    const meta=allocatedObject.metadata;
+    if(!["checkout.session.completed","checkout.session.async_payment_succeeded","checkout.session.expired"].includes(event.type))
+      return json({received:true,ignored:true});
+    const id=(event.data.object as Stripe.Checkout.Session).id;
+    try{
+      const session=await stripe.checkout.sessions.retrieve(id,{expand:["payment_intent.latest_charge"]});
+      if(session.status==="expired" && session.payment_status==="unpaid") {
+        await closeTollCollectionPaths(stripe,[{stripe_checkout_session_id:id}]);
+        await releaseBalanceReservation(meta.receipt_id,id);
+      } else if(session.payment_status==="paid")await confirmBalanceSession(session);
+      return json({received:true});
+    }catch(error){
+      await openReconciliationIssue({dedupeKey:"customer-balance:"+meta.receipt_id,issueType:"payment_reconciliation",
+        stripeEventId:event.id,targetType:"rental",targetId:meta.rental_id,rentalId:meta.rental_id,
+        errorMessage:error instanceof Error?error.message:String(error),payload:event as unknown as Record<string,unknown>});
+      return json({error:"Balance confirmation queued for review."},500);
+    }
+  }
   if (allocatedObject.metadata?.target_type === 'allocated_payment') {
     const metadata=allocatedObject.metadata;
     try {

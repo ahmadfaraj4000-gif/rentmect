@@ -222,3 +222,38 @@ test('customer full payment retires the old session before opening one combined 
   assert.equal(paid.calls.includes('create'),false);
   assert.equal(paid.calls.at(-1),'service_confirm_allocated_stripe');
 });
+
+const balanceHandlers = stripTypeScriptTypes(source.slice(source.indexOf('type BalanceItem ='), source.indexOf('async function createAdminExtensionCheckout(')));
+test('one checkout for an extension and two charges, resumable only by the owner', async () => {
+  const items = ['extension','charge','charge'].map((kind,i)=>({kind,id:String(i),cents:[15000,2500,5000][i],label:kind}));
+  const calls = [];
+  let pending, session;
+  const db = {
+    from(){return this}, select(){return this}, eq(){return this}, maybeSingle(){return {data:pending}},
+    rpc(name,args){calls.push([name,args]);return {data:{receiptId:'receipt',items,total:22500,extensionId:'0'}}},
+  };
+  const ctx = vm.runInNewContext(balanceHandlers+';({createCustomerBalance,confirmBalanceSession})',{
+    adminClient:db, HttpError:Error, assertPaymentCreationEnabled(){}, uuidOrNull:id=>id,
+    loadBookingForCheckout:()=>({data:{user_id:'owner'}}), requireMatchingStoredIdentity(){},
+    closeTollCollectionPaths(){},accountPresentation(){},checkoutUrls:()=>({}),inlineAccountSession:s=>s,
+    stripe:{checkout:{sessions:{
+      create(opts){calls.push(['create']);return session={...opts,id:'cs',currency:'usd',amount_total:opts.line_items[0].price_data.unit_amount,status:'open',payment_status:'unpaid'}},
+      retrieve:()=>session,
+    }}},
+  });
+  const start = (id='owner')=>ctx.createCustomerBalance({}, {rentalId:'r',balanceItems:items}, {id});
+  await assert.rejects(start('other'),/unavailable/);
+  assert.equal((await start()).amount_total,22500);
+  pending={id:'receipt',actor_id:'staff',stripe_checkout_session_id:'cs',request:{balanceItems:items}};
+  await assert.rejects(start(),/in progress/);
+  pending.actor_id='owner';
+  assert.equal(await start(),session);
+  assert.deepEqual(calls.map(c=>c[0]),['service_prepare_customer_balance','create','service_bind_allocated_stripe']);
+  await assert.rejects(ctx.confirmBalanceSession(session),/verified/);
+  Object.assign(session,{status:'complete',payment_status:'paid',payment_intent:{status:'succeeded',id:'pi',amount_received:22500,latest_charge:{created:1800000000}}});
+  await assert.rejects(start(),/processing/);
+  await ctx.confirmBalanceSession(session);
+  assert.equal(calls.at(-1)[0],'service_confirm_customer_balance');
+  assert.equal(calls.at(-1)[1].p_amount,22500);
+  assert.equal(calls.at(-1)[1].p_paid_at,new Date(1800000000000).toISOString());
+});
