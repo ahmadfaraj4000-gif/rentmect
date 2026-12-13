@@ -1232,10 +1232,12 @@ async function updateIdentityState(
   };
 }
 
-async function requireMatchingStoredIdentity(userId: string) {
+async function requireMatchingStoredIdentity(userId: string, rental: {
+  id: string; user_id: string; booking_source: string | null; merchant_id: string | null;
+} | null) {
   const { data: profile, error } = await adminClient!
     .from("profiles")
-    .select("full_name, date_of_birth, identity_verification_status, identity_verification_error_code, stripe_identity_verification_session_id")
+    .select("full_name, date_of_birth, identity_verification_status, identity_verification_error_code, stripe_identity_verification_session_id, identity_verification_method, identity_verified_at, identity_verified_by")
     .eq("id", userId)
     .single();
   if (error || !profile) throw new Error(error?.message || "Customer profile not found.");
@@ -1247,6 +1249,18 @@ async function requireMatchingStoredIdentity(userId: string) {
   }
   if (String(profile.identity_verification_status || "").toLowerCase() !== "verified") {
     throw new Error("Complete Stripe Identity verification before payment.");
+  }
+  // A profile alone never authorizes in-person verification on another booking.
+  if (rental?.booking_source === "admin_manual" && rental.merchant_id === null &&
+      rental.user_id === userId && profile.identity_verification_method === "admin_in_person" &&
+      profile.identity_verified_by && profile.identity_verified_at && !profile.identity_verification_error_code) {
+    const { data: proof, error: proofError } = await adminClient!.from("rental_step_completions")
+      .select("rental_id").eq("rental_id", rental.id).eq("user_id", userId)
+      .eq("step_key", "identity").eq("completion_source", "admin_in_person")
+      .eq("completed_by", profile.identity_verified_by).eq("completed_at", profile.identity_verified_at)
+      .maybeSingle();
+    if (proofError) throw new Error("Staff verification could not be checked. Please try again.");
+    if (proof) return "admin_in_person";
   }
   if (!profile.stripe_identity_verification_session_id) {
     throw new Error("Your Stripe Identity record is incomplete. Complete Identity verification once before payment.");
@@ -1267,7 +1281,7 @@ async function requireMatchingStoredIdentity(userId: string) {
     }
     throw new Error("Complete Stripe Identity verification before payment.");
   }
-  return state;
+  return "stripe";
 }
 
 async function handleIdentityVerification(req: Request, payload: CheckoutPayload, createIfNeeded: boolean) {
@@ -2034,7 +2048,7 @@ async function resumeAllocatedCheckout(rentalId: string, expectedId?:string) {
   return {url:session.url,sessionId:session.id};
 }
 
-const bookingCheckoutFields = "id, source_pending_booking_id, user_id, vehicle_id, merchant_id, status, payment_status, rental_total, pre_discount_rental_total, discount_code, discount_amount, manual_discount_amount, manual_discount_type, manual_discount_value, service_fee_total, tax_amount, security_deposit, agreement_signed, checkout_expires_at, payment_due_at, stripe_checkout_session_id, vehicles(name, security_deposit)";
+const bookingCheckoutFields = "id, booking_source, source_pending_booking_id, user_id, vehicle_id, merchant_id, status, payment_status, rental_total, pre_discount_rental_total, discount_code, discount_amount, manual_discount_amount, manual_discount_type, manual_discount_value, service_fee_total, tax_amount, security_deposit, agreement_signed, checkout_expires_at, payment_due_at, stripe_checkout_session_id, vehicles(name, security_deposit)";
 
 async function loadBookingForCheckout(rentalId:string) {
   return await adminClient!.from("rentals").select(bookingCheckoutFields).eq("id", rentalId).single();
@@ -2195,7 +2209,7 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
     const {data:offer,error}=await adminClient.from('booking_payment_requests')
       .select('id,request').eq('id',payload.bookingRequestId).eq('rental_id',rental.id).eq('user_id',userId).maybeSingle();
     if(error || !offer) throw new HttpError('This payment request changed or expired. Check your payment status before continuing.',409);
-    if(!rental.merchant_id) await requireMatchingStoredIdentity(userId);
+    if(!rental.merchant_id) await requireMatchingStoredIdentity(userId, rental);
     const {data:prepared,error:prepareError}=await adminClient.rpc('prepare_booking_payment_request',
       {p_id:offer.id,p_rental_id:rental.id,p_user_id:userId,p_request:offer.request});
     if(prepareError || prepared?.status!=='pending') throw new HttpError('This payment request has changed. Contact Rent Me CT for an updated link.',409);
@@ -2255,8 +2269,8 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
   if (!adminAssisted && !renterProfile.phone_verified) {
     throw new Error("Verify your phone number before payment.");
   }
-  if (!adminAssisted) {
-    await requireMatchingStoredIdentity(userId);
+  // Staff-priced manual bookings keep their agreed amount, as in admin checkout.
+  if (!adminAssisted && await requireMatchingStoredIdentity(userId, rental) === "stripe") {
     const { error: pricingError } = await adminClient.rpc("reprice_unpaid_rental_for_verified_dob", {
       p_rental_id: rental.id,
       p_user_id: userId,
@@ -2572,7 +2586,7 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
 
   const { data: request, error } = await adminClient
     .from("rental_extension_requests")
-    .select("id, rental_id, user_id, request_kind, status, payment_status, payment_due_at, extension_total_amount, existing_deposit_held, replacement_deposit_required, deposit_carried_amount, deposit_increase_amount, deposit_decrease_amount, requested_return_date, requested_return_time, stripe_checkout_session_id, created_at, rentals!rental_extension_requests_rental_id_fkey(agreement_signed, vehicles(name))")
+    .select("id, rental_id, user_id, request_kind, status, payment_status, payment_due_at, extension_total_amount, existing_deposit_held, replacement_deposit_required, deposit_carried_amount, deposit_increase_amount, deposit_decrease_amount, requested_return_date, requested_return_time, stripe_checkout_session_id, created_at, rentals!rental_extension_requests_rental_id_fkey(id, user_id, booking_source, merchant_id, agreement_signed, vehicles(name))")
     .eq("id", payload.extensionRequestId)
     .single();
 
@@ -2588,7 +2602,7 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
   if (!agreementRental?.agreement_signed) {
     throw new Error("Sign the updated rental agreement before paying this extension.");
   }
-  await requireMatchingStoredIdentity(userId);
+  await requireMatchingStoredIdentity(userId, agreementRental.id === request.rental_id ? agreementRental : null);
 
   const { data: extensionInsurance, error: insuranceError } = await adminClient.rpc(
     "rentmect_insurance_packet_complete",
