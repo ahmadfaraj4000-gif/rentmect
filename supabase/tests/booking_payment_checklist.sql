@@ -27,6 +27,10 @@ begin
   perform service_prepare_external_payment(k,rid,staff,req);
   raise exception 'Unsigned checkout allowed';
  exception when others then if sqlerrm not like 'Complete the booking steps%' then raise; end if; end;
+ begin
+  perform service_reserve_booking_checkout(rid,uid,81367,gen_random_uuid(),null);
+  raise exception 'Unsigned standard checkout allowed';
+ exception when others then if sqlerrm not like 'Complete the booking steps%' then raise; end if; end;
  perform set_config('request.jwt.claim.sub',uid::text,true);
  assert my_booking_payment_status(rid)->>'requestId'=k::text;
  perform sign_rental_agreement(rid,'Test Driver',split_part(version,'''',1),terms,'hash','synthetic','signature');

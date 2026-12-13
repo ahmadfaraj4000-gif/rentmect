@@ -42,7 +42,7 @@ begin
  end if;
  if r.status='cancelled' then raise exception 'This reservation was cancelled.'; end if;
  if r.status not in ('pending','documents_needed','document_review','approved','ready_for_pickup')
-   or r.payment_status='paid' then return missing; end if;
+   then return missing; end if;
  select * into strict p from profiles where id=r.user_id;
  if r.vehicle_id is null or r.pickup_date is null or r.return_date is null then missing:=array_append(missing,'trip details'); end if;
  if not coalesce(p.phone_verified or p.phone_verified_at is not null,false)
@@ -61,6 +61,19 @@ begin
 end $$;
 revoke all on function public.booking_payment_checklist(uuid) from public,anon;
 grant execute on function public.booking_payment_checklist(uuid) to authenticated,service_role;
+
+-- Close the race between reading the checklist and reserving standard checkout.
+do $$
+declare d text:=pg_get_functiondef('public.service_reserve_booking_checkout(uuid,uuid,integer,uuid,text)'::regprocedure);
+ marker text:='return service_reserve_initial_checkout(';
+begin
+ if strpos(d,marker)=0 then raise exception 'Review standard checkout reservation'; end if;
+ execute replace(d,marker,$guard$
+  if cardinality(public.booking_payment_checklist(p_rental_id))>0 then
+    raise exception 'Complete the booking steps before collecting payment.';
+  end if;
+  $guard$ || marker);
+end $$;
 
 -- Include direct staff Stripe collections, without affecting settlement of
 -- existing receipts, offline bookkeeping or charge-only collections.
