@@ -22,6 +22,7 @@ type CheckoutPayload = {
   chargeId?: string;
   chargeIds?: string[];
   bookingRequestId?: string;
+  combinedBookingCents?: number;
   externalPayment?: Record<string, unknown>;
   tollPayment?: { charges: { id: string; amountCents: number }[]; amountCents: number; paymentMethod: string; receivedDate: string; reference: string };
   allocationId?: string;
@@ -2314,6 +2315,42 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
     throw new Error("Upload your driver license and insurance paperwork before payment.");
   }
 
+  if (!adminAssisted && payload.combinedBookingCents !== undefined) {
+    const expected = payload.combinedBookingCents;
+    if (!Number.isSafeInteger(expected) || expected < 50 || payload.presentation !== "inline" || rental.merchant_id) {
+      throw new HttpError("Refresh your reservation to review the current balance.",409);
+    }
+    const {data:reserved,error:reserveError}=await adminClient.rpc("service_prepare_customer_booking",{
+      p_rental_id:rental.id,p_user_id:userId,p_expected_cents:expected,
+    });
+    if (reserveError || !reserved?.receiptId || reserved.status!=="pending") {
+      throw new HttpError("Your balance or payment status changed. Refresh your reservation before paying.",409);
+    }
+    const id=reserved.receiptId;
+    let session: Stripe.Checkout.Session | undefined;
+    try {
+      // Retire the old rental-only link and every charge link before exposing
+      // the combined session. A completed or processing payment stops checkout.
+      await closeTollCollectionPaths(stripe,reserved.charges);
+      session=await createAllocatedSession(req,payload,rental,id,reserved.request,true);
+      if (session.amount_total!==expected || session.currency!=="usd") throw new Error("The payment amount changed.");
+      const inline=inlineAccountSession(session);
+      const {error:bindError}=await adminClient.rpc("service_bind_allocated_stripe",{
+        p_id:id,p_session:session.id,p_intent:null,p_url:null,
+      });
+      if (bindError) throw bindError;
+      return inline;
+    } catch (error) {
+      // Never hand out a secret before binding. A failed cancellation leaves
+      // the reservation guarded for reconciliation instead of allowing replay.
+      if (session) await stripe!.checkout.sessions.expire(session.id);
+      const {error:cancelError}=await adminClient.rpc("service_confirm_allocated_stripe",{
+        p_id:id,p_session:null,p_intent:null,p_amount:0,p_currency:"usd",p_cancel:true,
+      });
+      if (cancelError) throw new HttpError("Check payment status before continuing.",409);
+      throw error;
+    }
+  }
   const amountCents = bookingAmount(rental);
   if (amountCents === 0) {
     const { data: completedRental, error: compError } = await adminClient.rpc(

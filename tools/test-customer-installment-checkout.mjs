@@ -149,7 +149,7 @@ for (const target of ['extension','charge','allocated_payment']) {
 const identityHandler = stripTypeScriptTypes(source.slice(source.indexOf('async function requireMatchingStoredIdentity('),
   source.indexOf('async function handleIdentityVerification(')));
 
-function manualCheckout({ booking = {}, profile = {}, proof = {}, request = false } = {}) {
+function manualCheckout({ booking = {}, profile = {}, proof = {}, request = false, combinedBookingCents, paid = false } = {}) {
   const calls = [];
   const tables = {
     rentals: [{ id:'r1', user_id:'u1', booking_source:'admin_manual', merchant_id:null, payment_status:'pending',
@@ -169,20 +169,28 @@ function manualCheckout({ booking = {}, profile = {}, proof = {}, request = fals
     },
     async rpc(name) {
       calls.push(name);
+      if(name==='service_prepare_customer_booking')return {data:{receiptId:'receipt',status:'pending',request:{amountCents:51306},charges:[{stripe_checkout_session_id:'prior'}]}};
+      if(name==='service_bind_allocated_stripe'||name==='service_confirm_allocated_stripe') return {};
       if(name==='prepare_booking_payment_request') throw Error('reached offer preparation');
       if(['rentmect_insurance_packet_complete','reprice_unpaid_rental_for_verified_dob'].includes(name)) return {data:true};
       throw Error(name);
     }
   };
-  const context = vm.createContext({adminClient, IDENTITY_RESULTS_ACCESS_ERROR:'identity_results_access_required',
+  const context = vm.createContext({adminClient, stripe:{},
+    closeTollCollectionPaths:async(_stripe,rows)=>{ assert.equal(rows[0].stripe_checkout_session_id,'prior'); calls.push('retire'); if(paid)throw Error('already paid'); },
+    createAllocatedSession:async(_req,_payload,_rental,id,allocation,inline)=>{
+      assert.equal(id,'receipt');assert.equal(inline,true);calls.push('create');return {amount_total:allocation.amountCents,currency:'usd',id:'session'};
+    },
+    IDENTITY_RESULTS_ACCESS_ERROR:'identity_results_access_required',
     BOOKING_FLOW_TEST_VEHICLE_ID:'test', assertPaymentCreationEnabled(){}, missingBookingSteps:async()=>[],
     resumeAllocatedCheckout:async()=>null, cents:n=>Math.round(n*100),
     checkoutUrls:()=>({}), Deno:{env:{get:()=>''}}, retrieveIdentitySessionForComparison:async()=>({sensitiveResultsAvailable:true}),
     updateIdentityState:async()=>({verified:true})});
   vm.runInContext(handlers+'\n'+identityHandler,context);
+  context.inlineAccountSession=session=>({amountCents:session.amount_total});
   context.findActiveAdminInstallment=async()=>null;
   context.reusableCheckout=async(_id,_kind,_rental,amount)=>({url:'checkout/'+amount});
-  return {calls,run:()=>context.createRentalCheckout({}, {rentalId:'r1',bookingRequestId:request?'offer':undefined},'u1')};
+  return {calls,run:()=>context.createRentalCheckout({}, {rentalId:'r1',presentation:combinedBookingCents?'inline':undefined,combinedBookingCents,bookingRequestId:request?'offer':undefined},'u1')};
 }
 
 test('staff-verified manual checkout keeps the agreed amount and still checks documents',async()=>{
@@ -204,4 +212,13 @@ test('website checkout still verifies Stripe identity and refreshes age pricing'
   const f=manualCheckout({booking:{booking_source:'website_hold'},profile:{stripe_identity_verification_session_id:'vs_test'}});
   await f.run();
   assert.deepEqual(f.calls,['reprice_unpaid_rental_for_verified_dob','rentmect_insurance_packet_complete']);
+});
+test('customer full payment retires the old session before opening one combined checkout', async()=>{
+  const f=manualCheckout({combinedBookingCents:51306});
+  assert.equal((await f.run()).amountCents,51306);
+  assert.deepEqual(f.calls,['rentmect_insurance_packet_complete','service_prepare_customer_booking','retire','create','service_bind_allocated_stripe']);
+  const paid=manualCheckout({combinedBookingCents:51306,paid:true});
+  await assert.rejects(paid.run(),/already paid/);
+  assert.equal(paid.calls.includes('create'),false);
+  assert.equal(paid.calls.at(-1),'service_confirm_allocated_stripe');
 });
