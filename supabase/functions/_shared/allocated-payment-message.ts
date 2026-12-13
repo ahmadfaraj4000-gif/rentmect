@@ -3,6 +3,15 @@ export async function allocatedPaymentMessage(client: any, receiptId: string, re
   if (!receiptId) return null;
   const {data: rental, error: rentalError} = await client.from('rentals').select('user_id').eq('id',rentalId).single();
   if (rentalError || rental?.user_id !== customerId) throw new Error('The payment does not belong to this customer and rental.');
+  const {data: offer,error: offerError}=await client.from('booking_payment_requests').select('request,created_at')
+    .eq('id',receiptId).eq('rental_id',rentalId).eq('user_id',customerId).maybeSingle();
+  if(offerError) throw offerError;
+  if(offer) {
+    if(Date.now()-Date.parse(offer.created_at)>=86400000) throw new Error('Create a new booking link before sending.');
+    const url='https://login.rentmect.com/?'+new URLSearchParams({preview:'1',resumeRental:rentalId,bookingRequest:receiptId});
+    const amount=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(offer.request.amountCents/100);
+    return {url,amount,text:`Rent Me CT: Complete the remaining booking steps and review your ${amount} payment here: ${url}`};
+  }
   const {data: receipt, error} = await client.from('external_payment_receipts').select('amount_cents,result,created_at')
     .eq('id',receiptId).eq('rental_id',rentalId).eq('funding_kind','stripe').eq('status','pending').single();
   if (error || !receipt) throw new Error('This Stripe payment is no longer awaiting payment. Refresh before sending.');

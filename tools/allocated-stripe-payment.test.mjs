@@ -1,13 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import{readFileSync}from'node:fs';import{stripTypeScriptTypes}from'node:module';import{closeTollCollectionPaths}from'../supabase/functions/_shared/external-toll-payment.js';
 const source=readFileSync(new URL('../supabase/functions/stripe-web-hook/index.ts',import.meta.url),'utf8');
 const extract=(a,b)=>stripTypeScriptTypes(source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length)));
-const code=extract('async function confirmAllocatedStripe','async function recordCombinedExternalPayment')+'\n'+extract('async function resumeAllocatedCheckout','async function createRentalCheckout');
+const code=extract('async function confirmAllocatedStripe','async function recordCombinedExternalPayment')+'\n'+extract('async function missingBookingSteps','async function createRentalCheckout');
 function fixture(options={}){
  let receipt=options.receipt||null,session=null,intent=null;const calls=[];
  const request={version:2,kind:'rental_payment',funding:'stripe',paymentMethod:'card',receivedDate:'2026-11-11',amountCents:90000,rentalAmountCents:81367,creditAmountCents:7633,expectedRentalDueCents:81367,charges:[{id:'toll',amountCents:1000,expectedRemainingCents:2600}]};
- class Query{constructor(t){this.t=t;this.filters=[];}select(){return this;}update(){return this;}in(k,v){this.filters.push(x=>v.includes(x[k]));return this;}eq(k,v){this.filters.push(x=>x[k]===v);return this;}not(){return this;}order(){return this;}limit(){return this;}single(){this.one=true;return this;}maybeSingle(){this.one=true;return this;}then(ok,no){const rows=(this.t==='external_payment_receipts'?(receipt?[receipt]:[]):this.t==='rentals'?[{id:'rental',user_id:'customer',stripe_customer_id:'cus',stripe_payment_intent_id:'pi_old'}]:[]).filter(x=>this.filters.every(f=>f(x)));return Promise.resolve({data:structuredClone(this.one?rows[0]||null:rows),error:null}).then(ok,no);}}
+ class Query{constructor(t){this.t=t;this.filters=[];}select(){return this;}delete(){return this;}upsert(row){calls.push(['offer',row]);return {error:null};}update(){return this;}in(k,v){this.filters.push(x=>v.includes(x[k]));return this;}eq(k,v){this.filters.push(x=>x[k]===v);return this;}not(){return this;}order(){return this;}limit(){return this;}single(){this.one=true;return this;}maybeSingle(){this.one=true;return this;}then(ok,no){const rows=(this.t==='external_payment_receipts'?(receipt?[receipt]:[]):this.t==='rentals'?[{id:'rental',user_id:'customer',stripe_customer_id:'cus',stripe_payment_intent_id:'pi_old'}]:[]).filter(x=>this.filters.every(f=>f(x)));return Promise.resolve({data:structuredClone(this.one?rows[0]||null:rows),error:null}).then(ok,no);}}
  const stripe={checkout:{sessions:{create:async(params,key)=>{calls.push(['checkout',params,key]);session={id:'cs_new',url:'https://checkout.stripe.com/synthetic',status:'open',payment_status:'unpaid',amount_total:90000,currency:'usd'};return session;},retrieve:async()=>session,expire:async()=>{calls.push(['expire']);session={...session,status:'expired'};return session;}}},paymentIntents:{create:async(params,key)=>{calls.push(['createIntent',params,key]);intent={id:'pi_new',status:'requires_confirmation',amount_received:90000,currency:'usd'};return intent;},retrieve:async id=>id==='pi_old'?{payment_method:'pm'}:intent,confirm:async(id,params,key)=>{calls.push(['confirm',id,key]);intent={...intent,status:options.cardStatus||'succeeded'};return intent;},cancel:async()=>{calls.push(['cancelIntent']);intent={...intent,status:'canceled'};return intent;}},customers:{retrieve:async()=>({invoice_settings:{default_payment_method:'pm'}})},paymentMethods:{list:async()=>({data:[{id:'pm'}]})}};
- const context=vm.createContext({stripe,closeTollCollectionPaths,Error,Number,JSON,HttpError:Error,assertPaymentCreationEnabled(){},checkoutUrls:()=>({successUrl:'https://example.test/return',cancelUrl:'https://example.test/cancel'}),requireAdmin:async()=>{if(options.denied)throw Error('Denied');return{user:{id:'admin'}};},adminClient:{from:t=>new Query(t),rpc:async(name,args)=>{
+ const context=vm.createContext({URL,siteUrl:"https://login.rentmect.com",stripe,closeTollCollectionPaths,Error,Number,JSON,HttpError:Error,assertPaymentCreationEnabled(){},checkoutUrls:()=>({successUrl:'https://example.test/return',cancelUrl:'https://example.test/cancel'}),requireAdmin:async()=>{if(options.denied)throw Error('Denied');return{user:{id:'admin'}};},adminClient:{from:t=>new Query(t),rpc:async(name,args)=>{
+  if(name==='booking_payment_checklist')return {data:options.missing||[]};
   calls.push([name,args]);
   if(name==='service_prepare_external_payment'){
    if(receipt&&JSON.stringify(receipt.request)!==JSON.stringify(args.p_request))return{error:Error('Payment key already used')};
@@ -27,3 +28,14 @@ test('paid checkout encountered on cancellation is posted instead of released',a
 test('provider bind failure retires unconfirmed payment and never charges',async()=>{const f=fixture({bindFailure:true});await assert.rejects(f.run('admin_charge_allocated_stripe'),/Bind failed/);assert.equal(f.calls.some(c=>c[0]==='confirm'),false);assert.equal(f.calls.some(c=>c[0]==='cancelIntent'),true);});
 test('permission denial performs no provider or database mutations',async()=>{const f=fixture({denied:true});await assert.rejects(f.run(),/Denied/);assert.deepEqual(f.calls,[]);});
 test('missing attempt can be cancelled after a validation or missing-card error',async()=>{const f=fixture();assert.equal((await f.run('admin_cancel_allocated_stripe')).status,'cancelled');assert.deepEqual(f.calls,[]);});
+
+test('unsigned initial collection stores staff allocations without opening Stripe or locking the rental',async()=>{
+ const f=fixture({missing:['signed agreement']});
+ const result=await f.run();
+ assert.equal(result.url,'https://login.rentmect.com/?preview=1&resumeRental=rental&bookingRequest=key');
+ assert.equal(f.calls[0][1].request.amountCents,90000);
+ assert.equal(f.calls.length,1);
+ assert.equal(f.receipt,null);
+ await assert.rejects(f.run('admin_charge_allocated_stripe'),/signed agreement/);
+ assert.equal(f.calls.length,1);
+});
