@@ -230,7 +230,7 @@ test('one checkout for an extension and two charges, resumable only by the owner
   let pending, session;
   const db = {
     from(){return this}, select(){return this}, eq(){return this}, maybeSingle(){return {data:pending}},
-    rpc(name,args){calls.push([name,args]);return {data:{receiptId:'receipt',items,total:22500,extensionId:'0'}}},
+    rpc(name,args){if(name==='customer_balance_options')return {data:{items,dueCents:22500}};calls.push([name,args]);return {data:{receiptId:'receipt',items,total:22500,extensionId:'0'}}},
   };
   const ctx = vm.runInNewContext(balanceHandlers+';({createCustomerBalance,confirmBalanceSession})',{
     adminClient:db, HttpError:Error, assertPaymentCreationEnabled(){}, uuidOrNull:id=>id,
@@ -243,6 +243,9 @@ test('one checkout for an extension and two charges, resumable only by the owner
   });
   const start = (id='owner')=>ctx.createCustomerBalance({}, {rentalId:'r',balanceItems:items}, {id});
   await assert.rejects(start('other'),/unavailable/);
+  for(const subset of [items.slice(0,1),items.slice(1),items.slice(0,2)]) {
+    await assert.rejects(ctx.createCustomerBalance({}, {rentalId:'r',balanceItems:subset}, {id:'owner'}),/full balance/);
+  }
   assert.equal((await start()).amount_total,22500);
   pending={id:'receipt',actor_id:'staff',stripe_checkout_session_id:'cs',request:{balanceItems:items}};
   await assert.rejects(start(),/in progress/);
@@ -256,4 +259,23 @@ test('one checkout for an extension and two charges, resumable only by the owner
   assert.equal(calls.at(-1)[0],'service_confirm_customer_balance');
   assert.equal(calls.at(-1)[1].p_amount,22500);
   assert.equal(calls.at(-1)[1].p_paid_at,new Date(1800000000000).toISOString());
+});
+
+test('legacy payment links cannot isolate an extension or a charge, including with a request id', async()=>{
+  const items=[{kind:'extension',id:'e',cents:15000},{kind:'charge',id:'c',cents:2500}];
+  const db={
+    from(){return this},select(){return this},eq(){return this},
+    single(){return {data:{rental_id:'r',extension_total_amount:150,total_amount:25}}},
+    rpc(){return {data:{items,dueCents:items.reduce((s,i)=>s+i.cents,0)}}},
+  };
+  const check=vm.runInNewContext(balanceHandlers+';checkCustomerLink',{
+    adminClient:db,loadBookingForCheckout:()=>({data:{user_id:'owner',status:'active'}}),
+    cents:n=>n*100,chargeCollectionCents,HttpError:Error,
+  });
+  const ext={targetType:'extension',extensionRequestId:'e',bookingRequestId:'fake'};
+  await assert.rejects(check(ext,'owner'),/full balance/);
+  await assert.rejects(check({targetType:'charge',chargeId:'c',bookingRequestId:'fake'},'owner'),/full balance/);
+  await assert.rejects(check({targetType:'rental',rentalId:'r',combinedBookingCents:15000},'owner'),/full balance/);
+  items.pop();
+  await check(ext,'owner');
 });
