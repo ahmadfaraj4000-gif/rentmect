@@ -2717,6 +2717,45 @@ function selectionKey(items:BalanceItem[]) {
   return items.map(i=>[i.kind,i.id,i.cents].join(":")).sort().join("|");
 }
 
+async function requireFullBalance(rentalId:string, submitted?:BalanceItem[]) {
+  const {data,error}=await adminClient!.rpc("customer_balance_options",{p_rental_id:rentalId});
+  const rows:BalanceItem[]=data?.items;
+  if(error || !Array.isArray(rows) || !rows.length ||
+     rows.reduce((sum,i)=>sum+i.cents,0)!==data.dueCents ||
+     (submitted && selectionKey(rows)!==selectionKey(submitted)))
+    throw new HttpError("Open Billing to review and pay the full balance.",409);
+  return rows;
+}
+
+// Older customer links must cover the same balance as the portal. Staff
+// requests are resolved separately against their saved allocations.
+async function checkCustomerLink(payload:CheckoutPayload,userId:string) {
+  const extension=payload.targetType==="extension", charge=payload.targetType==="charge";
+  let rid=payload.rentalId;
+  let target:BalanceItem|undefined;
+  if(extension || charge) {
+    const id=extension?payload.extensionRequestId:payload.chargeId;
+    if(!id)throw new HttpError("Payment link unavailable.",400);
+    const {data:row,error}=await adminClient!.from(extension?"rental_extension_requests":"rental_charge_items")
+      .select("*").eq("id",id).eq("user_id",userId).single();
+    if(error || !row)throw new HttpError("Payment link unavailable.",403);
+    rid=row.rental_id;
+    target=extension ? {id,kind:"extension",cents:cents(Number(row.extension_total_amount))}
+      : {id:row.charge_type==="rental_amendment"?row.rental_id:id,
+         kind:row.charge_type==="rental_amendment"?"rental":"charge",cents:chargeCollectionCents(row)};
+  }
+  if(!rid)throw new HttpError("Rental required.",400);
+  const {data:rental,error}=await loadBookingForCheckout(rid);
+  if(error || !rental || rental.user_id!==userId)throw new HttpError("Payment link unavailable.",403);
+  if(rental.merchant_id || (!target && payload.bookingRequestId))return;
+  if(!target && payload.combinedBookingCents!==undefined &&
+     ["pending","documents_needed","document_review","approved","ready_for_pickup"].includes(rental.status)
+     && !["partial","partially_paid"].includes(rental.payment_status))return;
+  const rows=await requireFullBalance(rid,target?[target]:undefined);
+  if(!target && (rows.length!==1 || rows[0].kind!=="rental"))
+    throw new HttpError("Review the full balance in your account before paying.",409);
+}
+
 async function releaseBalanceReservation(id:string, session:string|null) {
   const {error}=await adminClient!.rpc("service_confirm_allocated_stripe",{
     p_id:id,p_session:session,p_intent:null,p_amount:0,p_currency:"usd",p_cancel:true,
@@ -2761,9 +2800,10 @@ async function createCustomerBalance(req:Request,payload:CheckoutPayload,user:{i
   if(!rid || !Array.isArray(items) || !items.length || items.length>502 ||
      items.some(i=>!i || !["rental","charge","extension"].includes(i.kind) || !uuidOrNull(i.id) ||
        !Number.isSafeInteger(i.cents) || i.cents<=0) || new Set(items.map(i=>i.id)).size!==items.length)
-    throw new HttpError("Review your selection.",400);
+    throw new HttpError("Review your full balance.",400);
   const {data:rental,error}=await loadBookingForCheckout(rid);
   if(error || !rental || rental.user_id!==user.id || rental.merchant_id)throw new HttpError("Balance unavailable.",403);
+  await requireFullBalance(rid,items);
   const extension=items.find(i=>i.kind==="extension");
   const expected=items.reduce((sum,i)=>sum+i.cents,0);
   if(expected<50)throw new HttpError("Select at least $0.50.",400);
@@ -2795,7 +2835,7 @@ async function createCustomerBalance(req:Request,payload:CheckoutPayload,user:{i
   const {data:reserved,error:reserveError}=await adminClient!.rpc("service_prepare_customer_balance",{
     p_rental_id:rid,p_user_id:user.id,p_items:items.map(({kind,id,cents})=>({kind,id,cents})),
   });
-  if(reserveError || !reserved?.receiptId)throw new HttpError("Balance or approval changed. Refresh and review your selection.",409);
+  if(reserveError || !reserved?.receiptId)throw new HttpError("Balance or approval changed. Refresh and review your full balance.",409);
   const id=reserved.receiptId;
   let session:Stripe.Checkout.Session|undefined;
   try {
@@ -4139,6 +4179,7 @@ async function handleApiAction(req: Request) {
   if (!user?.id) return json({ error: "You must be signed in to start checkout." }, 401);
 
   if(payload.balanceItems!==undefined)return json(await createCustomerBalance(req,payload,user));
+  await checkCustomerLink(payload,user.id);
   const result = payload.targetType === "extension"
     ? await createExtensionCheckout(req, payload, user.id, user.email)
     : payload.targetType === "charge"

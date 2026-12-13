@@ -29,6 +29,10 @@ begin
   perform service_prepare_customer_balance(rid,uid,jsonb_set(opts->'items','{0,cents}','1'));
   raise exception 'Stale price accepted';
  exception when others then if sqlerrm<>'Balance changed.' then raise; end if; end;
+ begin
+   perform service_prepare_customer_balance(rid,uid,jsonb_build_array(opts->'items'->2));
+   raise exception 'Standalone extension accepted with outstanding charges';
+ exception when others then if sqlerrm<>'Balance changed.' then raise; end if; end;
  res:=service_prepare_customer_balance(rid,uid,opts->'items');
  k:=(res->>'receiptId')::uuid;
  assert res->>'total'='22500';
@@ -64,17 +68,15 @@ begin
  perform set_config('request.jwt.claim.sub','',true);
  select jsonb_agg(x) into items from jsonb_array_elements(customer_balance_options(rid)->'items') x
    where x->>'label'<>'Cleaning';
- res:=service_prepare_customer_balance(rid,uid,items);
- assert res->>'total'='43867',res::text;
- k:=(res->>'receiptId')::uuid;
- perform service_bind_allocated_stripe(k,'cs_partial',null,null);
- perform service_confirm_customer_balance(k,'cs_partial','pi_partial',43867,'usd','cus_test',now());
- assert customer_balance_options(rid)->>'dueCents'='5000';
+ begin
+   perform service_prepare_customer_balance(rid,uid,items);
+   raise exception 'Partial payment accepted';
+ exception when others then if sqlerrm<>'Balance changed.' then raise; end if; end;
  items:=customer_balance_options(rid)->'items';
  res:=service_prepare_customer_balance(rid,uid,items);
  k:=(res->>'receiptId')::uuid;
  perform service_bind_allocated_stripe(k,'cs_final',null,null);
- perform service_confirm_customer_balance(k,'cs_final','pi_final',5000,'usd','cus_test',now());
+ perform service_confirm_customer_balance(k,'cs_final','pi_final',48867,'usd','cus_test',now());
  assert customer_balance_options(rid)->>'dueCents'='0';
 end $$;
 rollback;
