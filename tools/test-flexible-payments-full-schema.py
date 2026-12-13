@@ -85,6 +85,8 @@ with tempfile.TemporaryDirectory(prefix='rentme-discount-schema-') as temp:
             'supabase/tests/payment_amount_corrections.sql',
             'supabase/tests/explicit_deposit_payments.sql',
             'supabase/tests/deposit_review_workspace.sql',
+            'supabase/migrations/20261213201500_booking_payment_checklist.sql',
+            'supabase/tests/booking_payment_checklist.sql',
         ]:
             result = subprocess.run([str(BIN / 'psql'), *map(str, args), '-f', str(ROOT / file)],
                 text=True, capture_output=True)

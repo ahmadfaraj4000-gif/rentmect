@@ -21,6 +21,7 @@ type CheckoutPayload = {
   extensionRequestId?: string;
   chargeId?: string;
   chargeIds?: string[];
+  bookingRequestId?: string;
   externalPayment?: Record<string, unknown>;
   tollPayment?: { charges: { id: string; amountCents: number }[]; amountCents: number; paymentMethod: string; receivedDate: string; reference: string };
   allocationId?: string;
@@ -861,6 +862,17 @@ async function createAdminStripeInstallmentCheckout(req: Request, payload: Check
     throw new HttpError("Payment cannot be started for a deleted customer account.", 409);
   }
 
+  const missing=await missingBookingSteps(rental.id);
+  if(missing.length) {
+    const {data:parts,error}=await adminClient!.rpc('rentmect_payment_due_parts',{p_rental_id:rental.id});
+    if(error || amountCents>parts.bookingDueCents) throw new HttpError('Refresh the remaining booking balance.',409);
+    const deposit=Math.min(parts.depositDueCents,amountCents);
+    return await allocatedStripePayment(req,{action:'admin_create_allocated_stripe',rentalId:rental.id,
+      idempotencyKey:crypto.randomUUID(),externalPayment:{version:2,kind:'rental_payment',amountCents,
+      depositAmountCents:deposit,rentalAmountCents:amountCents-deposit,creditAmountCents:0,charges:[],
+      expectedRentalDueCents:parts.rentalDueCents,expectedDepositDueCents:parts.depositDueCents,
+      allocationPriority:'deposit_first',receivedDate:new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date())}});
+  }
   const { data: settlement, error: settlementError } = await adminClient!.rpc(
     "sync_rental_remaining_balance",
     { p_rental_id: rental.id, p_actor_id: admin.user.id },
@@ -1977,11 +1989,32 @@ async function releaseDueSecurityDeposits() {
 }
 
 // A reserved allocation is the authoritative collection for this rental until paid or cancelled.
-async function resumeAllocatedCheckout(rentalId: string) {
-  const {data:r,error}=await adminClient!.from('external_payment_receipts').select('id,funding_kind,stripe_checkout_session_id,stripe_payment_intent_id')
+async function missingBookingSteps(rentalId:string):Promise<string[]> {
+  const {data,error}=await adminClient!.rpc('booking_payment_checklist',{p_rental_id:rentalId});
+  if(error || !Array.isArray(data)) throw new HttpError('Unable to verify the booking steps. Please refresh.',409);
+  return data;
+}
+
+function bookingLink(rentalId:string,missing:string[],requestId?:string) {
+  const url=new URL(siteUrl || 'https://login.rentmect.com');
+  url.searchParams.set('preview','1');
+  url.searchParams.set('resumeRental',rentalId);
+  if(requestId) url.searchParams.set('bookingRequest',requestId);
+  return {url:url.toString(),status:'requirements',missing,receiptId:requestId};
+}
+
+async function requireBookingSteps(rentalId:string) {
+  const missing=await missingBookingSteps(rentalId);
+  if(missing.length) throw new HttpError('Complete these booking steps first: '+missing.join(', ')+'.',409);
+}
+
+async function resumeAllocatedCheckout(rentalId: string, expectedId?:string) {
+  const {data:r,error}=await adminClient!.from('external_payment_receipts').select('id,funding_kind,rental_amount_cents,stripe_checkout_session_id,stripe_payment_intent_id')
     .eq('rental_id',rentalId).eq('status','pending').maybeSingle();
   if(error)throw error;
   if(!r)return null;
+  if(expectedId && expectedId!==r.id) throw new HttpError('This payment link has changed. Reopen your current booking.',409);
+  if(r.rental_amount_cents>0) await requireBookingSteps(rentalId);
   if(r.funding_kind!=='stripe')throw new HttpError('An external payment is being recorded. Please wait for staff to finish it.',409);
   if(!r.stripe_checkout_session_id)throw new HttpError('Staff are processing a card payment. Please wait for confirmation before paying again.',409);
   const session=await stripe!.checkout.sessions.retrieve(r.stripe_checkout_session_id);
@@ -2145,15 +2178,37 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
   if (error || !initialRental) throw new Error(error?.message || "Rental not found.");
   let rental = initialRental;
   if (rental.user_id !== userId) throw new Error("This rental does not belong to the signed-in customer.");
-  const allocatedCheckout=await resumeAllocatedCheckout(rental.id);if(allocatedCheckout)return allocatedCheckout;
   if (String(rental.payment_status || "").toLowerCase() === "paid") {
     throw new Error("This rental is already paid.");
   }
   if (String(rental.status || "").toLowerCase() === "cancelled") {
     throw new Error("Cancelled rentals cannot be paid.");
   }
+  const missing=await missingBookingSteps(rental.id);
+  if(missing.length) {
+    if(adminAssisted && !rental.merchant_id) return bookingLink(rental.id,missing);
+    throw new HttpError('Complete these booking steps first: '+missing.join(', ')+'.',409);
+  }
+  const allocatedCheckout=await resumeAllocatedCheckout(rental.id,payload.bookingRequestId);
+  if(allocatedCheckout)return allocatedCheckout;
+  if(!adminAssisted && payload.bookingRequestId) {
+    const {data:offer,error}=await adminClient.from('booking_payment_requests')
+      .select('id,request').eq('id',payload.bookingRequestId).eq('rental_id',rental.id).eq('user_id',userId).maybeSingle();
+    if(error || !offer) throw new HttpError('This payment request changed or expired. Check your payment status before continuing.',409);
+    if(!rental.merchant_id) await requireMatchingStoredIdentity(userId);
+    const {data:prepared,error:prepareError}=await adminClient.rpc('prepare_booking_payment_request',
+      {p_id:offer.id,p_rental_id:rental.id,p_user_id:userId,p_request:offer.request});
+    if(prepareError || prepared?.status!=='pending') throw new HttpError('This payment request has changed. Contact Rent Me CT for an updated link.',409);
+    await closeTollCollectionPaths(stripe,prepared.charges);
+    const session=await createAllocatedSession(req,payload,rental,offer.id,offer.request,payload.presentation==='inline');
+    const {error:bindError}=await adminClient.rpc('service_bind_allocated_stripe',
+      {p_id:offer.id,p_session:session.id,p_intent:null,p_url:session.url});
+    if(bindError) {await stripe!.checkout.sessions.expire(session.id);throw bindError;}
+    if(session.ui_mode==='custom') return inlineAccountSession(session);
+    return {url:session.url,sessionId:session.id};
+  }
   if (["partially_paid", "partial"].includes(String(rental.payment_status || "").toLowerCase())) {
-    if ((!adminAssisted || rental.merchant_id) && !rental.agreement_signed) {
+    if (!rental.agreement_signed) {
       throw new Error("Sign the revised rental agreement before paying the remaining balance.");
     }
     const { data: balanceCharge, error: balanceError } = await adminClient!
@@ -2219,7 +2274,7 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
     }
     rental = refreshedRental;
   }
-  if ((!adminAssisted || rental.merchant_id) && !rental.agreement_signed) {
+  if (!rental.agreement_signed) {
     throw new Error("Sign the rental agreement before payment.");
   }
 
@@ -2241,7 +2296,7 @@ async function createRentalCheckout(req: Request, payload: CheckoutPayload, user
     },
   );
   if (insurancePacketError) throw new Error(insurancePacketError.message);
-  if (!adminAssisted && (!hasLicense || !hasInsurance)) {
+  if (!hasLicense || !hasInsurance) {
     throw new Error("Upload your driver license and insurance paperwork before payment.");
   }
 
@@ -2382,6 +2437,7 @@ async function createRentalChargeCheckout(req: Request, payload: CheckoutPayload
     .single();
   if (error || !charge) throw new Error(error?.message || "Rental charge not found.");
   if (charge.user_id !== userId) throw new Error("This charge does not belong to the signed-in customer.");
+  if (['rental_installment','rental_amendment'].includes(charge.charge_type)) await requireBookingSteps(charge.rental_id);
   const allocatedCheckout=await resumeAllocatedCheckout(charge.rental_id);if(allocatedCheckout)return allocatedCheckout;
   if (charge.included_in_initial_payment) throw new Error("This fee is included in the original booking payment.");
   if (charge.status === "paid") throw new Error("This charge is already paid.");
@@ -2667,10 +2723,11 @@ async function chargeSavedCard(req: Request, payload: CheckoutPayload) {
   assertPaymentCreationEnabled();
   const { data: charge, error: chargeError } = await adminClient!
     .from("rental_charge_items")
-    .select("id, rental_id, user_id, name, total_amount, allocation_managed, allocated_payment_cents, allocated_deposit_cents, allocated_waiver_cents, included_in_initial_payment, status, stripe_customer_id, stripe_checkout_session_id, stripe_payment_intent_id, admin_charge_attempts, admin_charge_attempted_at, checkout_creation_token")
+    .select("id, rental_id, user_id, name, charge_type, total_amount, allocation_managed, allocated_payment_cents, allocated_deposit_cents, allocated_waiver_cents, included_in_initial_payment, status, stripe_customer_id, stripe_checkout_session_id, stripe_payment_intent_id, admin_charge_attempts, admin_charge_attempted_at, checkout_creation_token")
     .eq("id", payload.chargeId)
     .single();
   if (chargeError || !charge) throw new Error(chargeError?.message || "Rental charge not found.");
+  if (['rental_installment','rental_amendment'].includes(charge.charge_type)) await requireBookingSteps(charge.rental_id);
   if (charge.included_in_initial_payment) throw new Error("This fee is included in the original booking payment.");
   if (charge.status === "paid") {
     return { status: "already_settled", charge, reason: "This balance is already paid." };
@@ -3153,6 +3210,23 @@ async function allocatedSavedCard(rentalId: string, userId: string) {
   if(!method)throw new HttpError('No saved card is available. Use Send Stripe link or Copy link.',409);
   return {customer:source.stripe_customer_id,method};
 }
+async function createAllocatedSession(req:Request,payload:CheckoutPayload,rental:{id:string,user_id:string},id:string,request:Record<string,number>,inline=false) {
+  const metadata={target_type:'allocated_payment',receipt_id:id,rental_id:rental.id,user_id:rental.user_id};
+  const {successUrl,cancelUrl}=checkoutUrls(req,payload);
+  const extra=request.amountCents-request.rentalAmountCents-(request.depositAmountCents||0)-request.creditAmountCents;
+  const description=[
+    ['Rental',request.rentalAmountCents],['security deposit',request.depositAmountCents||0],
+    ['selected additional charges',extra],['customer credit',request.creditAmountCents],
+  ].map(([label,amount])=>label+' $'+(Number(amount)/100).toFixed(2)).join('; ')+'.';
+  return await stripe!.checkout.sessions.create({
+    mode:'payment',customer_creation:'always',client_reference_id:id,metadata,
+    ...(inline ? accountPresentation(undefined,successUrl) : {success_url:successUrl,cancel_url:cancelUrl}),
+    payment_intent_data:inline ? {metadata} : {metadata,setup_future_usage:'off_session'},
+    line_items:[{quantity:1,price_data:{currency:'usd',unit_amount:request.amountCents,
+      product_data:{name:'Rent Me CT — rental payment',description}}}],
+  },{idempotencyKey:`allocated-checkout-${id}`});
+}
+
 async function allocatedStripePayment(req: Request, payload: CheckoutPayload) {
   assertPaymentCreationEnabled();
   const admin = await requireAdmin(req,'payment.collect');
@@ -3166,12 +3240,31 @@ async function allocatedStripePayment(req: Request, payload: CheckoutPayload) {
   if(existing?.status==='posted')return existing.result;
   if(existing?.status==='cancelled')return {status:'cancelled',receiptId:id};
   const cancel=payload.action==='admin_cancel_allocated_stripe';
-  if(cancel&&!existing)return {status:'cancelled',receiptId:id};
+  if(cancel&&!existing) {
+    const {error}=await adminClient!.from('booking_payment_requests').delete().eq('rental_id',rental.id).eq('id',id);
+    if(error)throw error;
+    const {data:started,error:checkError}=await adminClient!.from('external_payment_receipts').select('id').eq('id',id).maybeSingle();
+    if(checkError || started)throw new HttpError('Payment started during cancellation. Refresh and check this payment.',409);
+    return {status:'cancelled',receiptId:id};
+  }
   const request=payload.externalPayment && !cancel
     ? {...payload.externalPayment,funding:'stripe',paymentMethod:'card',collectionMode:existing?.request?.collectionMode || (payload.action==='admin_charge_allocated_stripe'?'saved_card':'checkout')}
     : existing?.request;
   if(!request)throw new HttpError('Payment allocations are required.',400);
   if(!Number.isSafeInteger(request.amountCents)||request.amountCents<50)throw new HttpError('Enter a Stripe payment of at least $0.50.',400);
+  if(!cancel && existing?.rental_amount_cents>0 && !existing.stripe_payment_intent_id) await requireBookingSteps(rental.id);
+  if(!existing && (Number(request.rentalAmountCents)>0 || Number(request.depositAmountCents)>0)) {
+    const missing=await missingBookingSteps(rental.id);
+    if(missing.length) {
+      if(payload.action!=='admin_create_allocated_stripe' || request.collectionMode!=='checkout')
+        throw new HttpError('Before charging a card, complete '+missing.join(', ')+'. Send a booking link instead.',409);
+      const {error}=await adminClient!.from('booking_payment_requests').upsert({
+        id,rental_id:rental.id,user_id:rental.user_id,actor_id:admin.user.id,request,created_at:new Date().toISOString()
+      },{onConflict:'rental_id'});
+      if(error)throw error;
+      return bookingLink(rental.id,missing,id);
+    }
+  }
   const card=request.collectionMode==='saved_card' && !existing?.stripe_payment_intent_id ? await allocatedSavedCard(rental.id,rental.user_id) : null;
   const {data:prepared,error:prepareError}=await adminClient!.rpc('service_prepare_external_payment',{p_id:id,p_rental_id:rental.id,p_actor_id:admin.user.id,p_request:request});
   if(prepareError)throw prepareError;if(prepared.status!=='pending')return prepared;
@@ -3183,8 +3276,7 @@ async function allocatedStripePayment(req: Request, payload: CheckoutPayload) {
       const intent=await stripe!.paymentIntents.create({amount:request.amountCents,currency:'usd',customer:card!.customer,payment_method:card!.method,metadata,description:'Rent Me CT — allocated rental payment'}, {idempotencyKey:`allocated-intent-${id}`});
       intentId=intent.id;
     }else{
-      const {successUrl,cancelUrl}=checkoutUrls(req,payload);
-      const session=await stripe!.checkout.sessions.create({mode:'payment',customer_creation:'always',success_url:successUrl,cancel_url:cancelUrl,client_reference_id:id,metadata,payment_intent_data:{metadata,setup_future_usage:'off_session'},line_items:[{quantity:1,price_data:{currency:'usd',unit_amount:request.amountCents,product_data:{name:'Rent Me CT — rental payment',description:`Rental $${(request.rentalAmountCents/100).toFixed(2)}; security deposit $${((request.depositAmountCents||0)/100).toFixed(2)}; selected additional charges $${((request.amountCents-request.rentalAmountCents-(request.depositAmountCents||0)-request.creditAmountCents)/100).toFixed(2)}; customer credit $${(request.creditAmountCents/100).toFixed(2)}.`}}}]},{idempotencyKey:`allocated-checkout-${id}`});
+      const session=await createAllocatedSession(req,payload,rental,id,request as unknown as Record<string,number>);
       sessionId=session.id;
     }
     const {error}=await adminClient!.rpc('service_bind_allocated_stripe',{p_id:id,p_session:sessionId,p_intent:intentId});
@@ -3880,7 +3972,7 @@ async function handleApiAction(req: Request) {
       ? await createRentalChargeCheckout(req, payload, user.id, user.email)
       : await createRentalCheckout(req, payload, user.id, false, user.email);
 
-  if (payload.presentation === "inline" && "url" in result && result.sessionId) {
+  if (payload.presentation === "inline" && "url" in result && "sessionId" in result && result.sessionId) {
     return json(await inlineOwnedCollection(result.sessionId,user,checkoutUrls(req,payload).successUrl));
   }
   return json(result);
