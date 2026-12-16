@@ -38,7 +38,7 @@ assert.match(stripeFunction, /charge_type", "rental_amendment"/);
 assert.match(stripeFunction, /expectedAmountCents|amountCents,/);
 assert.match(stripeFunction, /checkout\.sessions\.expire/);
 assert.match(stripeFunction, /admin_apply_rental_amendment/);
-assert.match(stripeFunction, /A balance payment attempt is starting/);
+assert.match(stripeFunction, /balanceCharge\.status === "checkout_open"\s*&& !balanceCharge\.stripe_checkout_session_id\s*&& !balanceCharge\.stripe_payment_intent_id\s*\)\s*\{\s*throw new HttpError\("A Stripe payment attempt is starting\. Refresh before recording an external payment\.", 409\)/);
 assert.match(stripeFunction, /Stripe is already processing or has captured this balance/);
 assert.match(stripeFunction, /The balance was settled through another payment method before Stripe confirmation/);
 

@@ -6,6 +6,9 @@ import Stripe from "npm:stripe@19.2.0";
 import { closeTollCollectionPaths } from "../_shared/external-toll-payment.js";
 import { requireMerchantRental } from "../_shared/merchant-access.ts";
 
+// Supabase provides this global in the Edge worker, outside the standard Deno types.
+declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, x-client-info, apikey, stripe-signature, x-rentmect-deposit-secret",
@@ -4384,6 +4387,9 @@ async function handleWebhook(req: Request) {
     const refund = event.data.object as Stripe.Refund;
     if(refund.metadata?.refund_type==='return_credit') {
       const latest=await stripe!.refunds.retrieve(refund.id);
+      if (!latest.metadata?.return_review_id || !latest.metadata.credit_source_id) {
+        throw new Error('Missing return credit reference on Stripe refund.');
+      }
       const saved=await adminClient!.from('rental_return_credit_sources').update({stripe_refund_id:latest.id,status:latest.status||'pending',returned_at:latest.status==='succeeded'?new Date().toISOString():null})
         .eq('review_id',latest.metadata.return_review_id).eq('source_receipt_id',latest.metadata.credit_source_id)
         .neq('status','succeeded').eq('provider','stripe').eq('refund_cents',latest.amount).eq('stripe_payment_intent_id',await paymentIntentForRefund(latest));
