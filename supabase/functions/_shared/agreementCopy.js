@@ -29,10 +29,14 @@ const printStyles = `@page{size:letter;margin:.62in .72in .65in;@bottom-right{co
 body{margin:0;background:#edf1ee}.rm-agreement{margin:20px auto}
 @media print{body{background:white}.rm-agreement{padding:0;margin:0;max-width:none;font-size:10.5pt}.rm-agreement h3{font-size:12pt}.rm-agreement dd{font-size:10.5pt}.rm-agreement dl{grid-template-columns:repeat(2,minmax(0,1fr))}.rm-agreement dl div{padding:4pt 0}.rm-agreement .rm-title{font-size:24pt}}`;
 
-export function agreementMarkup(snapshot, signedAt) {
+export function agreementMarkup(snapshot, signedAt, paper=false) {
   const source = String(snapshot || '');
+  const extensionText = source.startsWith('APPROVED EXTENSION ADDENDUM\n') ? source.slice(0, source.indexOf('\n\n')) : '';
+  const original = extensionText ? source.slice(extensionText.length + 2) : source;
+  const extension = extensionText ? '<section><h3>Approved extension addendum</h3>' +
+    extensionText.split('\n').slice(1).map(line => '<p>' + escape(line) + '</p>').join('') + '</section>' : '';
   const signature = /Drawn Signature Image:\s*(data:image\/png;base64,[A-Za-z0-9+/=]+)/.exec(source)?.[1];
-  const lines = source.replace(/Drawn Signature Image:[ \t]*(?:data:image\/png;base64,[^\s]+|Pending)/g,'').split(/\r?\n/);
+  const lines = original.replace(/Drawn Signature Image:[ \t]*(?:data:image\/png;base64,[^\s]+|Pending)/g,'').split(/\r?\n/);
   const start = lines.findIndex(line => line.trim() === 'AUTO-FILLED RENTAL DETAILS');
   const end = lines.findIndex((line,i) => i > start && /^-{10,}$/.test(line.trim()));
   const details = start >= 0 && end > start ? lines.slice(start+1,end) : [];
@@ -56,26 +60,17 @@ export function agreementMarkup(snapshot, signedAt) {
     else rows.push(cell);
   }
   flush();
-  const duplicateFields = { 'Full Legal Name':'Renter Name','Address':'Address','Phone':'Phone','Email':'Email','Make':'Make','Model':'Model','Year':'Year','VIN':'VIN','License Plate':'License Plate','Rental Start Date':'Pickup Date/Time','Rental End Date':'Return Date/Time','Return Location':'Return Location','Daily Rate':'Daily Rate','Security Deposit':'Security Deposit' };
-  let heading = '', paragraphs = [], addendum = false, removedFields = false;
+  let heading = '', paragraphs = [];
   const terms = [];
   function section() {
-    if (paragraphs.length || (heading && !removedFields)) terms.push((heading ? '<h3>'+escape(heading)+'</h3>' : '')+paragraphs.join(''));
-    paragraphs=[]; removedFields=false;
+    if (paragraphs.length || heading) terms.push((heading ? '<h3>'+escape(heading)+'</h3>' : '')+paragraphs.join(''));
+    paragraphs=[];
   }
-  for (const raw of body) {
+  const filled=repeatRecordedFields(body.join('\n'),fields,signedAt,paper);
+  for (const raw of filled.split('\n')) {
     const line=raw.trim();
     if (!line || line==='RENTMECT' || line==='MASTER VEHICLE RENTAL AGREEMENT') continue;
-    if (line==='RENTAL ADDENDUM') addendum=true;
     if (/^[A-Z][A-Z &’'/,();.0-9–-]+$/.test(line)) { section(); heading=line; continue; }
-    const [key] = line.split(':');
-    const blank = /^[^:]+:\s*\$?_+[\s\S]*$/.test(line) && !line.replace(/^[^:]+:/,'').replace(/(?:Time|Date|License #):/g,'').replace(/[_\s$]/g,'');
-    if (blank && ((addendum && fields.has(duplicateFields[key])) ||
-        (details.length && heading === 'SIGNATURES' && source.includes('Company Representative: ____________________ Date:')) ||
-        (details.length && heading === 'ACKNOWLEDGMENT' && key === 'Renter Signature'))) {
-      removedFields=true;
-      continue;
-    }
     paragraphs.push('<p>'+escape(line)+'</p>');
   }
   section();
@@ -84,7 +79,7 @@ export function agreementMarkup(snapshot, signedAt) {
     (signature ? '<img src="'+escape(signature)+'" alt="Electronic renter signature">' : '')+
     (signed ? '<p>'+escape(signer)+'</p>' : '')+(signedAt ? '<p>Signed '+escape(signedAt)+'</p>' : '')+'</section>' : '';
   return '<style>'+styles+'</style><article class="rm-agreement"><header class="rm-head"><img class="rm-logo" src="'+agreementLogo+'" alt="Rent Me CT"><h2 class="rm-title">Master Vehicle Rental Agreement</h2></header>'+
-    (groups.length ? '<h3>Rental details</h3>'+groups.join('') : '')+terms.join('')+signatureBlock+(record.length ? '<h3>Agreement record</h3><dl>'+record.join('')+'</dl>' : '')+'</article>';
+    extension+(groups.length ? (extensionText ? '<h3>Originally signed rental details</h3>' : '<h3>Rental details</h3>')+groups.join('') : '')+terms.join('')+signatureBlock+(record.length ? '<h3>Agreement record</h3><dl>'+record.join('')+'</dl>' : '')+'</article>';
 }
 
 export function agreementCopy(rental) {
@@ -94,4 +89,33 @@ export function agreementCopy(rental) {
   const filename = title.replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').trim().slice(0,180)+'.html';
   const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+'</title></head><body>'+agreementMarkup(rental.agreement_snapshot,rental.agreement_signed_at)+'<style>'+printStyles+'</style></body></html>';
   return {title,filename,html};
+}
+
+
+// Fill only blank labels on the display copy using that same signature's recorded details.
+// Never write back to the signed text or substitute a later customer profile.
+function repeatRecordedFields(body,fields,signedAt,paper) {
+  const keys={'Full Legal Name':'Renter Name','Rental Start Date':'Pickup Date/Time','Rental End Date':'Return Date/Time','Young Driver Fee':'Under-25 Rental Markup','Odometer Out':'Starting Mileage'}
+  const signer=fields.get('Typed Signature')
+  let bottom=false
+  return body.split('\n').map(line=>{
+    if(line.trim()==='SIGNATURES'||line.trim()==='RENTAL ADDENDUM')bottom=true
+    if(!bottom||!line.includes('___'))return line
+    const key=line.split(':')[0].trim()
+    if(!paper&&signer&&signer!=='Pending'&&['Renter’s Signature','Renter Signature','Printed Name','Date'].includes(key)){
+      if(key==='Date')return line
+      const when=signedAt||fields.get('Signed Snapshot Generated')
+      return key+': '+signer+(when?' · '+when:'')
+    }
+    if(!/^([^:]+):\s*\$?_+(?: Time: _+)?\s*$/.test(line))return line
+    const value=fields.get(keys[key]||key)
+    return value&&value!=='Pending'?key+': '+value:line
+  }).join('\n')
+}
+
+export function printableSnapshot(source,signedAt) {
+  const header=source.match(/AUTO-FILLED RENTAL DETAILS([\s\S]*?)\n-{10,}/)?.[1]
+  if(!header)return source
+  const fields=new Map(header.split('\n').map(s=>[s.split(':')[0],s.slice(s.indexOf(':')+1).trim()]))
+  return repeatRecordedFields(source,fields,signedAt,false)
 }
