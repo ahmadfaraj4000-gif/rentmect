@@ -22,3 +22,11 @@ test('unsigned, missing email and unauthorized requests never send',async()=>{
  for(const options of [{signed:false},{email:''}]){const h=setup(options);assert.ok((await h.run({json:async()=>({rentalId:'r'})})).status>=400);assert.equal(h.sent.length,0)}
  const h=setup({authorized:false});await assert.rejects(h.run({json:async()=>({rentalId:'r'})}),/Unauthorized/);assert.equal(h.sent.length,0);
 });
+
+test('repeats signed daily rates from Eastern pricing periods without averaging',async()=>{
+ const {agreementMarkup}=await import('../supabase/functions/_shared/agreementCopy.js')
+ const period='Dec 15, 2026 at 9:00 PM through Dec 16, 2026 at 9:00 PM: $33.00/day; $41.50 rental and tax after adjustments.'
+ const source='AUTO-FILLED RENTAL DETAILS\nAgreed pricing periods (Eastern):\n'+period+'\n------------------\nRENTAL ADDENDUM\nDaily Rate: $______'
+ assert.match(agreementMarkup(source),/Daily Rate: \$33.00/)
+ assert.match(agreementMarkup(source.replace(period,period+'\n'+period.replace('33.00','0.00'))),/Daily Rate: \$33.00 .*\$0.00/)
+})
