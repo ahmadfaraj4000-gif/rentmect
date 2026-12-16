@@ -6,7 +6,21 @@ root = Path(__file__).resolve().parents[1]
 schema = (root / 'supabase/migrations/20261216050000_rental_services.sql').read_text()
 migration = root / 'supabase/migrations/20261216110000_toll_package_balance.sql'
 setup = """
-$(sed '/create unique index rental_one_toll_plan/,$d' /tmp/rental-gates/tollsetup.sql)
+create role anon;
+create role authenticated;
+create schema auth;
+create function auth.uid() returns uuid language sql as $$select '00000000-0000-0000-0000-000000000001'::uuid$$;
+create function public.rental_service_access(uuid,boolean) returns boolean language sql as $$select true$$;
+create function public.rentmect_has_permission(text) returns boolean language sql as $$select true$$;
+create function public.is_admin() returns boolean language sql as $$select true$$;
+create function public.rental_vehicle_possession_contains(uuid,uuid,timestamptz) returns boolean language sql as $$select true$$;
+create table profiles(id uuid, email text, role text);
+create table rentals(id uuid default gen_random_uuid(),user_id uuid default auth.uid(),vehicle_id uuid default gen_random_uuid(),billable_days int, pickup_date date,return_date date,status text default 'approved',payment_status text,checkout_creation_token text);
+create table rental_charge_items(id uuid default gen_random_uuid() primary key,rental_id uuid,user_id uuid,name text,charge_type text,description text,amount numeric,taxable boolean,tax_amount numeric,total_amount numeric,included_in_initial_payment boolean,status text,created_by uuid,source_type text,source_reference text,external_refunded_amount numeric default 0, unique(source_type,source_reference));
+create table tollspot_transactions(id uuid default gen_random_uuid(),tollspot_transaction_id text unique, rental_id uuid,toll_amount numeric,total_amount numeric,vehicle_id uuid,status text,transaction_type text,occurred_at timestamptz,exit_location text,road_or_plaza text,agency text,match_method text, match_candidate_count int,review_reason text,ignored_reason text,rental_charge_item_id uuid,reviewed_by uuid,reviewed_at timestamptz,updated_at timestamptz,transponder_number text,license_plate text);
+create table rental_audit_events(rental_id uuid,user_id uuid,actor_id uuid,event_type text,event_payload jsonb);
+create table admin_audit_logs(actor_user_id uuid,actor_email text,actor_role text,action text,entity_type text,entity_id text,metadata jsonb);
+
 """
 tests = """
 begin;
