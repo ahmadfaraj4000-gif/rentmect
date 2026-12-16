@@ -201,6 +201,18 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
   if (!profile.phone_verified) throw new Error("Customer needs a verified phone number before SMS can be sent.");
   if (!profile.sms_transactional_opt_in) throw new Error("Customer has not opted in to transactional SMS.");
 
+  let pickupUrl = "";
+  if (template.template_key === "manual_pickup_inspection") {
+    if (!rentalId || chargeId || extensionRequestId || paymentReceiptId) throw new Error("Choose the paid rental for pickup.");
+    const {data:assignment,error} = await adminClient.rpc("pickup_assignment",{p_rental:rentalId,p_customer:customerId});
+    if (error || !assignment) throw new Error("Pickup requires a paid rental before release.");
+    const report = await adminClient.from("customer_pickup_reports").select("signed_at").eq("assignment_id",assignment).maybeSingle();
+    if (report.error || report.data?.signed_at) throw new Error("Check the pickup report before sending.");
+    const link = new URL(clientPortalUrl);
+    link.searchParams.set("pickupRental", rentalId);
+    link.hash="pickup";
+    pickupUrl=link.toString();
+  }
   const custom = template.template_key === "manual_custom_contact";
   if (custom && (!rentalId || !customBody.trim() || customBody.length > 600)) throw new Error("Choose a rental and enter 1 to 600 characters.");
   let rental: Record<string, unknown> | null = null;
@@ -240,7 +252,7 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
   const vehicleRelation = rental?.vehicles;
   const vehicle = Array.isArray(vehicleRelation) ? vehicleRelation[0] : vehicleRelation as Record<string, unknown> | null;
   const variables = {
-    custom_body: customBody.trim(), booking_number: rental?.merchant_reservation_number || rentalId.slice(0,6).toUpperCase(),
+    pickup_inspection_url: pickupUrl, custom_body: customBody.trim(), booking_number: rental?.merchant_reservation_number || rentalId.slice(0,6).toUpperCase(),
     customer_name: profile.full_name || "Customer",
     customer_first_name: String(profile.full_name || "Customer").trim().split(/\s+/)[0],
     vehicle_name: extensionVehicleName || vehicle?.name || "your rental vehicle",
