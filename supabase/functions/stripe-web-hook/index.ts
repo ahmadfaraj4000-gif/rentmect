@@ -1090,13 +1090,28 @@ function isIdentityResultsPermissionError(error: unknown) {
     || /sensitive verification results|restricted api key|access-verification-results|required permissions?|permission.*identity/i.test(message);
 }
 
-async function retrieveIdentitySessionForComparison(sessionId: string) {
+async function retrieveIdentitySessionForComparison(sessionId: string, userId: string) {
   const baseSession = await stripe!.identity.verificationSessions.retrieve(
     sessionId,
     { expand: ["verified_outputs"] },
   );
   if (baseSession.status !== "verified") {
     return { session: baseSession, sensitiveResultsAvailable: true };
+  }
+  // Confirm current Stripe status and owner even when the restricted DOB
+  // result is no longer accessible. Never use a profile flag by itself.
+  if (baseSession.id !== sessionId || baseSession.metadata?.user_id !== userId ||
+      baseSession.metadata?.purpose !== "renter_identity" ||
+      (baseSession.client_reference_id && baseSession.client_reference_id !== userId) ||
+      baseSession.redaction || baseSession.livemode !== stripeSecretKey.startsWith("sk_live_")) {
+    throw new Error("We could not confirm this identity check. Contact Rent Me CT before paying.");
+  }
+  const { data: matched, error } = await adminClient!.rpc("has_verified_stripe_identity", {
+    p_user: userId, p_session: sessionId, p_live: baseSession.livemode,
+  });
+  if (error) throw error;
+  if (matched === true) {
+    return { session: baseSession, reused: true, sensitiveResultsAvailable: false };
   }
   if (!identityResultsStripe) {
     return { session: baseSession, sensitiveResultsAvailable: false };
@@ -1106,7 +1121,11 @@ async function retrieveIdentitySessionForComparison(sessionId: string) {
       sessionId,
       { expand: ["verified_outputs", "verified_outputs.dob"] },
     );
-    return { session: sensitiveSession, sensitiveResultsAvailable: true };
+    return {
+      session: sensitiveSession,
+      sensitiveResultsAvailable: sensitiveSession.status !== "verified" ||
+        Boolean(sensitiveSession.verified_outputs?.dob && typeof sensitiveSession.verified_outputs.dob !== "string"),
+    };
   } catch (error) {
     if (!isIdentityResultsPermissionError(error)) throw error;
     console.warn("Stripe Identity restricted key cannot access recent sensitive verification results.");
@@ -1127,7 +1146,10 @@ async function markIdentityResultsAccessRequired(
     identity_verification_error_code: IDENTITY_RESULTS_ACCESS_ERROR,
     identity_verified_at: null,
   }).eq("id", userId);
-  if (error) throw error;
+  if (error) {
+    console.error("Could not record unavailable Stripe Identity results", error.code);
+    throw new Error("We received your ID but could not confirm the results. Contact Rent Me CT. Do not submit your ID again.");
+  }
   await writeIdentityAudit("identity_verification.results_access_required", userId, session.id, status);
   return {
     status,
@@ -1247,7 +1269,7 @@ async function requireMatchingStoredIdentity(userId: string, rental: {
     String(profile.identity_verification_error_code || "").toLowerCase() === IDENTITY_RESULTS_ACCESS_ERROR ||
     String(profile.identity_verification_status || "").toLowerCase() === "configuration_required"
   ) {
-    throw new Error("Your Stripe submission was received, but Rent Me CT must finish secure Identity-results setup before payment. Do not submit your ID again.");
+    throw new Error("We received your ID but could not confirm the results. Contact Rent Me CT before paying. Do not submit your ID again.");
   }
   if (String(profile.identity_verification_status || "").toLowerCase() !== "verified") {
     throw new Error("Complete Stripe Identity verification before payment.");
@@ -1269,11 +1291,12 @@ async function requireMatchingStoredIdentity(userId: string, rental: {
   }
 
   const identityResult = await retrieveIdentitySessionForComparison(
-    profile.stripe_identity_verification_session_id,
+    profile.stripe_identity_verification_session_id, userId,
   );
+  if (identityResult.reused) return "stripe";
   if (!identityResult.sensitiveResultsAvailable) {
     await markIdentityResultsAccessRequired(userId, identityResult.session);
-    throw new Error("Your Stripe submission was received, but Rent Me CT must finish secure Identity-results setup before payment. Do not submit your ID again.");
+    throw new Error("We received your ID but could not confirm the results. Contact Rent Me CT before paying. Do not submit your ID again.");
   }
   const session = identityResult.session;
   const state = await updateIdentityState(userId, session, profile.date_of_birth);
@@ -1306,8 +1329,11 @@ async function handleIdentityVerification(req: Request, payload: CheckoutPayload
   let identityMismatchErrorCode = "";
   if (profile.stripe_identity_verification_session_id) {
     const identityResult = await retrieveIdentitySessionForComparison(
-      profile.stripe_identity_verification_session_id,
+      profile.stripe_identity_verification_session_id, user.id,
     );
+    if (identityResult.reused) {
+      return { status: "verified", verified: true, nameMatched: null, dateOfBirthMatched: true };
+    }
     session = identityResult.session;
     if (session.status === "verified" && !identityResult.sensitiveResultsAvailable) {
       return await markIdentityResultsAccessRequired(user.id, session);
@@ -4268,8 +4294,11 @@ async function handleWebhook(req: Request) {
       return json({ received: true, ignored: "superseded_identity_verification" });
     }
     const identityResult = verificationSession.status === "verified"
-      ? await retrieveIdentitySessionForComparison(verificationSession.id)
-      : { session: verificationSession, sensitiveResultsAvailable: true };
+      ? await retrieveIdentitySessionForComparison(verificationSession.id, userId)
+      : { session: verificationSession, sensitiveResultsAvailable: true, reused: false };
+    if (identityResult.reused) {
+      return json({ received: true, identityStatus: "verified", verified: true });
+    }
     if (verificationSession.status === "verified" && !identityResult.sensitiveResultsAvailable) {
       const configurationState = await markIdentityResultsAccessRequired(userId, identityResult.session);
       return json({
