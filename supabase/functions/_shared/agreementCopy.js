@@ -66,6 +66,7 @@ export function agreementMarkup(snapshot, signedAt, paper=false) {
     if (paragraphs.length || heading) terms.push((heading ? '<h3>'+escape(heading)+'</h3>' : '')+paragraphs.join(''));
     paragraphs=[];
   }
+  recordPeriodRates(fields,details.join('\n'))
   const filled=repeatRecordedFields(body.join('\n'),fields,signedAt,paper);
   for (const raw of filled.split('\n')) {
     const line=raw.trim();
@@ -117,5 +118,16 @@ export function printableSnapshot(source,signedAt) {
   const header=source.match(/AUTO-FILLED RENTAL DETAILS([\s\S]*?)\n-{10,}/)?.[1]
   if(!header)return source
   const fields=new Map(header.split('\n').map(s=>[s.split(':')[0],s.slice(s.indexOf(':')+1).trim()]))
+  recordPeriodRates(fields,header)
   return repeatRecordedFields(source,fields,signedAt,false)
+}
+
+function recordPeriodRates(fields,header) {
+  if (/^\$[\d,]/.test(fields.get('Daily Rate')||'')) return
+  const periods=header.split(/\r?\n/).map(line=>
+    /^(.{1,60} through .{1,60}): (\$[\d,]+(?:\.\d{1,2})?)\/day(?:;|$)/.exec(line.trim())
+  ).filter(Boolean)
+  if (!periods.length) return
+  const rates=new Set(periods.map(m=>m[2]))
+  fields.set('Daily Rate',rates.size===1?periods[0][2]:periods.map(m=>m[2]+' ('+m[1]+')').join(' · '))
 }
