@@ -12,12 +12,13 @@ test('Paid pickup lifecycle with the actual migration',async t=>{
  "insert into public.rental_operations_staff values('"+admin+"','Fixture');"+
  staff.slice(staff.indexOf('create function'),staff.indexOf('insert into storage.buckets')))
  sql(readFileSync('supabase/migrations/20261216030000_customer_pickup_reports.sql','utf8'))
+ sql(readFileSync('supabase/migrations/20261216040000_paid_pickup_access.sql','utf8'))
  const user=(q,actor=customer)=>sql("set role authenticated; set request.jwt.claim.sub='"+actor+"';"+q)
  const read=()=>"select public.read_pickup_report('"+rental+"');"
  const change=(fields)=>sql("set session_replication_role=replica;update rentals set "+fields+" where id='"+rental+"';")
  const draft={photos:{},marks:[],clear:false}
  const write=(revision,sign=false)=>user("select public.save_pickup_report('"+rental+"','"+assignment+"',"+revision+",'"+JSON.stringify(draft)+"',"+sign+");")
- change("status='ready_for_pickup'")
+ change("status='document_review'")
  sql("update rental_vehicle_assignments set assigned_until=now()+interval '7 days' where id='"+assignment+"'")
  assert.throws(()=>write(0),/Pickup unavailable/)
  change("payment_status='paid',paid_at=now()")
