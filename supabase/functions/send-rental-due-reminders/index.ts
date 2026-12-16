@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, content-type, x-client-info, apikey, x-rentmect-reminder-secret",
+  "Access-Control-Allow-Headers": "authorization, content-type, x-client-info, apikey, x-document-token, x-rentmect-reminder-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -251,7 +251,19 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
   }
   const vehicleRelation = rental?.vehicles;
   const vehicle = Array.isArray(vehicleRelation) ? vehicleRelation[0] : vehicleRelation as Record<string, unknown> | null;
+  let documentUrl="";
+  if(template.template_key==="manual_document_upload"){
+    if(!rental || chargeId || extensionRequestId || paymentReceiptId || !template.body.includes("{{document_upload_url}}"))throw Error("Select an open rental and the document template.");
+    documentUrl="[private upload link, valid 24 hours]";
+    if(!preview){
+      const token=(crypto.randomUUID()+crypto.randomUUID()).replaceAll("-","");
+      const {error}=await adminClient.rpc("issue_document_link",{rid:rentalId,customer:customerId,sender_id:createdBy,token_hash:await documentDigest(token)});
+      if(error)throw Error("Choose an open rental for this customer.");
+      documentUrl=new URL("/?documents=1#"+token,clientPortalUrl).href;
+    }
+  }
   const variables = {
+    document_upload_url:documentUrl,
     pickup_inspection_url: pickupUrl, custom_body: customBody.trim(), booking_number: rental?.merchant_reservation_number || rentalId.slice(0,6).toUpperCase(),
     customer_name: profile.full_name || "Customer",
     customer_first_name: String(profile.full_name || "Customer").trim().split(/\s+/)[0],
@@ -278,7 +290,7 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
     const sid = await sendTwilioSms(profile.phone, renderedBody);
     await adminClient.from("admin_customer_messages").insert({
       user_id: customerId, rental_id: rentalId || null, channel: "sms", sms_template_id: smsTemplateId,
-      recipient: profile.phone, rendered_body: renderedBody, status: "sent", provider_message_id: sid,
+      recipient: profile.phone, rendered_body: documentUrl ? renderedBody.replaceAll(documentUrl,"[private upload link]") : renderedBody, status: "sent", provider_message_id: sid,
       created_by: createdBy, sent_at: new Date().toISOString(),
     });
     await adminClient.rpc("record_admin_audit_event", { p_action: "customer.sms.sent", p_entity_type: "profile", p_entity_id: customerId, p_metadata: { template_id: smsTemplateId, rental_id: rentalId || null, extension_request_id: extensionRequestId || null } });
@@ -308,7 +320,7 @@ async function manualTemplateMessage(customerId: string, smsTemplateId: string, 
     if ((error as {providerCode?:number})?.providerCode === 21610) await adminClient.rpc("record_twilio_contact_opt_out",{p_customer_id:customerId,p_phone:profile.phone});
     await adminClient.from("admin_customer_messages").insert({
       user_id: customerId, rental_id: rentalId || null, channel: "sms", sms_template_id: smsTemplateId,
-      recipient: profile.phone, rendered_body: renderedBody, status: "failed", last_error: errorMessage(error), created_by: createdBy,
+      recipient: profile.phone, rendered_body: documentUrl ? renderedBody.replaceAll(documentUrl,"[private upload link]") : renderedBody, status: "failed", last_error: errorMessage(error), created_by: createdBy,
     });
     throw error;
   }
@@ -487,6 +499,43 @@ async function sendClaimedExtensionApprovals() {
   };
 }
 
+async function documentDigest(token:string) {
+  const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("");
+}
+async function submitDocuments(request:Request) {
+  const invalid=()=>json({error:"Link expired or already used. Request a new text."},400);
+  const paths:string[]=[];
+  const bucket=adminClient.storage.from("rental-documents");
+  try {
+    const token=request.headers.get("x-document-token")||"";
+    if (!/^[a-f0-9]{64}$/.test(token)) return invalid();
+    const token_hash=await documentDigest(token);
+    const {data}=await adminClient.from("rental_upload_requests").select("user_id").eq("digest",token_hash).eq("used",false).gt("expires_at",new Date().toISOString()).maybeSingle();
+    if(!data)return invalid();
+    if(Number(request.headers.get("content-length"))>22*1024*1024)return json({error:"Maximum 10 MB per file."},413);
+    const form=await request.formData();
+    for(const kind of ["license","insurance"]) {
+      const file=form.get(kind);
+      if(!(file instanceof File)||file.size<16||file.size>10485760)throw Error();
+      const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());
+      const head=String.fromCharCode(...bytes);
+      const ext=head.startsWith("%PDF-")?"pdf":head.startsWith("\x89PNG\r\n\x1a\n")?"png":head.startsWith("\xff\xd8\xff")?"jpeg":head.startsWith("RIFF")&&head.endsWith("WEBP")?"webp":"";
+      if(!ext)throw Error();
+      const path=data.user_id+"/"+kind+"/"+crypto.randomUUID()+"."+ext;
+      const {error}=await bucket.upload(path,await file.arrayBuffer(),{contentType:ext==="pdf"?"application/pdf":"image/"+ext});
+      if(error)throw error;
+      paths.push(path);
+    }
+    const {error}=await adminClient.rpc("submit_document_pair",{token_hash,license_path:paths[0],insurance_path:paths[1]});
+    if(error)throw error;
+    return json({submitted:true});
+  }catch{
+    if(paths.length)await bucket.remove(paths);
+    return json({error:"Could not submit. Check both files and your invitation."},400);
+  }
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -496,6 +545,7 @@ Deno.serve(async (request) => {
     return json({ error: "Return reminder function is missing Supabase or Twilio secrets." }, 500);
   }
 
+  if(request.method==="POST" && request.headers.has("x-document-token")) return submitDocuments(request);
   let body: RequestBody = {};
   try {
     body = await request.json();
