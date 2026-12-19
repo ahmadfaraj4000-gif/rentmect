@@ -39,3 +39,13 @@ test('unsigned initial collection stores staff allocations without opening Strip
  await assert.rejects(f.run('admin_charge_allocated_stripe'),/signed agreement/);
  assert.equal(f.calls.length,1);
 });
+
+test('direct staff checkout with missing documents opens Stripe once and leaves saved cards gated',async()=>{
+ const f=fixture({missing:['signed agreement']});
+ const payment={version:2,origin:'admin_checkout',amountCents:90000,rentalAmountCents:60000,depositAmountCents:30000,creditAmountCents:0,charges:[]};
+ await assert.rejects(f.run('admin_charge_allocated_stripe',payment),/signed agreement/);
+ for(let i=0;i<2;i++)assert.equal((await f.run('admin_create_allocated_stripe',payment)).url,'https://checkout.stripe.com/synthetic');
+ assert.equal(f.calls.filter(([kind])=>kind==='checkout').length,1);
+ assert.equal(f.calls.some(([kind])=>kind==='offer'),false);
+ assert.equal(f.receipt.status,'pending');
+});
