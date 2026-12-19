@@ -3486,8 +3486,11 @@ async function allocatedStripePayment(req: Request, payload: CheckoutPayload) {
     : existing?.request;
   if(!request)throw new HttpError('Payment allocations are required.',400);
   if(!Number.isSafeInteger(request.amountCents)||request.amountCents<50)throw new HttpError('Enter a Stripe payment of at least $0.50.',400);
-  if(!cancel && existing?.rental_amount_cents>0 && !existing.stripe_payment_intent_id) await requireBookingSteps(rental.id);
-  if(!existing && (Number(request.rentalAmountCents)>0 || Number(request.depositAmountCents)>0)) {
+  // Only an authenticated staff checkout may precede the renter checklist.
+  const directCheckout=payload.action==='admin_create_allocated_stripe' &&
+    request.collectionMode==='checkout' && payload.externalPayment?.origin==='admin_checkout';
+  if(!cancel && !directCheckout && existing?.rental_amount_cents>0 && !existing.stripe_payment_intent_id) await requireBookingSteps(rental.id);
+  if(!existing && !directCheckout && (Number(request.rentalAmountCents)>0 || Number(request.depositAmountCents)>0)) {
     const missing=await missingBookingSteps(rental.id);
     if(missing.length) {
       if(payload.action!=='admin_create_allocated_stripe' || request.collectionMode!=='checkout')
