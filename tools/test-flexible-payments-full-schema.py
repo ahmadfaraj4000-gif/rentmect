@@ -89,6 +89,8 @@ with tempfile.TemporaryDirectory(prefix='rentme-discount-schema-') as temp:
             'supabase/migrations/20261219120000_admin_direct_checkout.sql',
             'supabase/tests/booking_payment_checklist.sql',
             'supabase/migrations/20261213223000_customer_combined_checkout.sql',
+            'supabase/migrations/20261219150000_separate_payment_from_pickup.sql',
+            'supabase/tests/independent_checkout.sql',
             'supabase/tests/customer_combined_checkout.sql',
             'supabase/migrations/20261213231500_customer_balance.sql',
             'supabase/migrations/20261213234500_customer_full_balance.sql',
