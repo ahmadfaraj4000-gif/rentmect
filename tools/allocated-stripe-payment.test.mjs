@@ -29,15 +29,15 @@ test('provider bind failure retires unconfirmed payment and never charges',async
 test('permission denial performs no provider or database mutations',async()=>{const f=fixture({denied:true});await assert.rejects(f.run(),/Denied/);assert.deepEqual(f.calls,[]);});
 test('missing attempt can be cancelled after a validation or missing-card error',async()=>{const f=fixture();assert.equal((await f.run('admin_cancel_allocated_stripe')).status,'cancelled');assert.deepEqual(f.calls,[]);});
 
-test('unsigned initial collection stores staff allocations without opening Stripe or locking the rental',async()=>{
+test('older staff clients get a direct link and the renter can resume the same session',async()=>{
  const f=fixture({missing:['signed agreement']});
  const result=await f.run();
- assert.equal(result.url,'https://login.rentmect.com/?preview=1&resumeRental=rental&bookingRequest=key');
- assert.equal(f.calls[0][1].request.amountCents,90000);
- assert.equal(f.calls.length,1);
- assert.equal(f.receipt,null);
- await assert.rejects(f.run('admin_charge_allocated_stripe'),/signed agreement/);
- assert.equal(f.calls.length,1);
+ assert.equal(result.url,'https://checkout.stripe.com/synthetic');
+ assert.equal(f.receipt.request.origin,'admin_checkout');
+ const resumed=await f.resume();
+ assert.equal(resumed.hostedCheckout,true);
+ assert.equal(resumed.url,result.url);
+ assert.equal(f.calls.filter(([kind])=>kind==='checkout').length,1);
 });
 
 test('direct staff checkout with missing documents opens Stripe once and leaves saved cards gated',async()=>{

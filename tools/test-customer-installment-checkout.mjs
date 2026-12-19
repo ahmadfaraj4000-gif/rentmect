@@ -8,6 +8,7 @@ import { chargeCollectionCents } from '../supabase/functions/_shared/charge-coll
 const source = readFileSync(new URL('../supabase/functions/stripe-web-hook/index.ts', import.meta.url), 'utf8');
 const handlers = stripTypeScriptTypes([
   source.slice(source.indexOf('async function reusableCheckout('), source.indexOf('function identityReturnUrl(')),
+  source.slice(source.indexOf('function clientPaymentBlockers('), source.indexOf('async function requireBookingSteps(')),
   source.slice(source.indexOf('const bookingCheckoutFields ='), source.indexOf('async function createAdminRentalChargeCheckout(')),
 ].join('\n'));
 
@@ -149,7 +150,7 @@ for (const target of ['extension','charge','allocated_payment']) {
 const identityHandler = stripTypeScriptTypes(source.slice(source.indexOf('async function requireMatchingStoredIdentity('),
   source.indexOf('async function handleIdentityVerification(')));
 
-function manualCheckout({ booking = {}, profile = {}, proof = {}, request = false, combinedBookingCents, paid = false } = {}) {
+function manualCheckout({ missing = [], booking = {}, profile = {}, proof = {}, request = false, combinedBookingCents, paid = false } = {}) {
   const calls = [];
   const tables = {
     rentals: [{ id:'r1', user_id:'u1', booking_source:'admin_manual', merchant_id:null, payment_status:'pending',
@@ -182,7 +183,7 @@ function manualCheckout({ booking = {}, profile = {}, proof = {}, request = fals
       assert.equal(id,'receipt');assert.equal(inline,true);calls.push('create');return {amount_total:allocation.amountCents,currency:'usd',id:'session'};
     },
     IDENTITY_RESULTS_ACCESS_ERROR:'identity_results_access_required',
-    BOOKING_FLOW_TEST_VEHICLE_ID:'test', assertPaymentCreationEnabled(){}, missingBookingSteps:async()=>[],
+    BOOKING_FLOW_TEST_VEHICLE_ID:'test', HttpError:Error, assertPaymentCreationEnabled(){}, missingBookingSteps:async()=>missing,
     resumeAllocatedCheckout:async()=>null, cents:n=>Math.round(n*100),
     checkoutUrls:()=>({}), Deno:{env:{get:()=>''}}, retrieveIdentitySessionForComparison:async()=>({sensitiveResultsAvailable:true}),
     updateIdentityState:async()=>({verified:true})});
@@ -193,10 +194,10 @@ function manualCheckout({ booking = {}, profile = {}, proof = {}, request = fals
   return {calls,run:()=>context.createRentalCheckout({}, {rentalId:'r1',presentation:combinedBookingCents?'inline':undefined,combinedBookingCents,bookingRequestId:request?'offer':undefined},'u1')};
 }
 
-test('staff-verified manual checkout keeps the agreed amount and still checks documents',async()=>{
+test('staff-verified manual checkout keeps the agreed amount',async()=>{
   const f=manualCheckout();
   assert.equal((await f.run()).url,'checkout/10000');
-  assert.deepEqual(f.calls,['rentmect_insurance_packet_complete']);
+  assert.deepEqual(f.calls,[]);
   await assert.rejects(manualCheckout({request:true}).run(),/reached offer preparation/);
 });
 test('staff proof is restricted to the verified customer, reservation, staff and verification event',async()=>{
@@ -211,12 +212,12 @@ test('staff proof is restricted to the verified customer, reservation, staff and
 test('website checkout still verifies Stripe identity and refreshes age pricing',async()=>{
   const f=manualCheckout({booking:{booking_source:'website_hold'},profile:{stripe_identity_verification_session_id:'vs_test'}});
   await f.run();
-  assert.deepEqual(f.calls,['reprice_unpaid_rental_for_verified_dob','rentmect_insurance_packet_complete']);
+  assert.deepEqual(f.calls,['reprice_unpaid_rental_for_verified_dob']);
 });
 test('customer full payment retires the old session before opening one combined checkout', async()=>{
   const f=manualCheckout({combinedBookingCents:51306});
   assert.equal((await f.run()).amountCents,51306);
-  assert.deepEqual(f.calls,['rentmect_insurance_packet_complete','service_prepare_customer_booking','retire','create','service_bind_allocated_stripe']);
+  assert.deepEqual(f.calls,['service_prepare_customer_booking','retire','create','service_bind_allocated_stripe']);
   const paid=manualCheckout({combinedBookingCents:51306,paid:true});
   await assert.rejects(paid.run(),/already paid/);
   assert.equal(paid.calls.includes('create'),false);
@@ -278,4 +279,12 @@ test('legacy payment links cannot isolate an extension or a charge, including wi
   await assert.rejects(check({targetType:'rental',rentalId:'r',combinedBookingCents:15000},'owner'),/full balance/);
   items.pop();
   await check(ext,'owner');
+});
+
+test('an existing verified booking can pay before pickup paperwork but still requires identity and phone',async()=>{
+  const missing=['driver license','insurance','signed agreement'];
+  const booking={agreement_signed:false};
+  assert.equal((await manualCheckout({booking,missing}).run()).url,'checkout/10000');
+  for(const step of ['phone verification','identity verification','trip details'])
+    await assert.rejects(manualCheckout({booking,missing:[...missing,step]}).run(),/Complete these booking steps/);
 });
