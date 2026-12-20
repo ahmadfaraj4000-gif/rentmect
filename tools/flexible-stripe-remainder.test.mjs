@@ -7,11 +7,11 @@ import {chargeCollectionCents} from '../supabase/functions/_shared/charge-collec
 import {closeTollCollectionPaths} from '../supabase/functions/_shared/external-toll-payment.js';
 const source=readFileSync(new URL('../supabase/functions/stripe-web-hook/index.ts',import.meta.url),'utf8');
 const extract=(a,b)=>stripTypeScriptTypes(source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length)));
-const code=extract('async function createRentalChargeCheckout','async function createAdminRentalChargeCheckout')+'\n'+extract('async function chargeSavedCard','async function ');
+const code=extract('async function allocatedSavedCard','async function createAllocatedSession')+'\n'+extract('async function createRentalChargeCheckout','async function createAdminRentalChargeCheckout')+'\n'+extract('async function chargeSavedCard','async function ');
 function fixture(options={}){
  const calls=[];
  const charge={id:'fee',rental_id:'rental',user_id:'customer',name:'Toll',charge_type:'toll',status:'pending',total_amount:26,allocation_managed:true,allocated_payment_cents:1000,allocated_deposit_cents:0,allocated_waiver_cents:0,admin_charge_attempts:0,...options.charge};
- const rental={id:'rental',user_id:'customer',stripe_customer_id:'cus_test',stripe_payment_intent_id:'pi_original'};
+ const rental={id:'rental',user_id:'customer',stripe_customer_id:'cus_test',stripe_payment_intent_id:'pi_original',...options.rental};
  class Query{
   constructor(table){this.table=table;this.filters=[];}
   select(){return this;} eq(k,v){this.filters.push(x=>x[k]===v);return this;} neq(k,v){this.filters.push(x=>x[k]!==v);return this;}
@@ -19,7 +19,7 @@ function fixture(options={}){
   single(){this.one=true;return this;} maybeSingle(){this.one=true;return this;} order(){return this;} limit(){return this;} not(){return this;}
   update(v){this.patch=v;return this;} insert(v){calls.push(['audit',v]);return this;}
   then(resolve,reject){
-   let rows=this.table==='rental_charge_items'?[charge]:this.table==='rentals'?[rental]:this.table==='profiles'?[{id:'customer',email:'synthetic@example.test'}]:this.table==='external_payment_receipts'&&options.posted?[{id:'receipt',stripe_payment_intent_id:'pi_prior',stripe_checkout_session_id:'cs_prior',status:'posted'}]:[];
+   let rows=this.table==='rental_charge_items'?[charge]:this.table==='rentals'?[rental]:this.table==='profiles'?[{id:'customer',email:'synthetic@example.test'}]:this.table==='external_payment_receipts'&&options.history?options.history:this.table==='external_payment_receipts'&&options.posted?[{id:'receipt',stripe_payment_intent_id:'pi_prior',stripe_checkout_session_id:'cs_prior',status:'posted'}]:[];
    if(this.patch&&options.race&&!this.raced){charge.allocated_payment_cents=1500;this.raced=true;}
    rows=rows.filter(x=>this.filters.every(f=>f(x)));
    if(this.patch){calls.push(['update',this.patch]);rows.forEach(x=>Object.assign(x,this.patch));}
@@ -30,9 +30,9 @@ function fixture(options={}){
  }
  let intent;
  const stripe={checkout:{sessions:{retrieve:async()=>({id:'cs_prior',status:'open',payment_status:'unpaid'}),expire:async id=>calls.push(['expire',id]),create:async p=>{calls.push(['checkout',p.line_items[0].price_data.unit_amount]);return{id:'cs_new',url:'https://checkout.stripe.com/test'};}}},paymentIntents:{
-  retrieve:async id=>({id,status:id==='pi_prior'?'succeeded':'canceled',payment_method:'pm_test'}),
+  retrieve:async id=>options.intents?.[id] || (id==='pi_original'?{status:'succeeded',customer:'cus_test',payment_method:{id:'pm_test',type:'card',customer:'cus_test'}}:null) || ({id,status:id==='pi_prior'?'succeeded':'canceled',payment_method:'pm_test'}),
   cancel:async id=>calls.push(['cancel',id]),
-  create:async p=>{calls.push(['intent',p.amount]);intent={id:'pi_new',amount_received:p.amount,currency:'usd',status:'requires_confirmation'};return intent;},
+  create:async p=>{calls.push(['intent',p.amount],['card',p.customer,p.payment_method]);intent={id:'pi_new',amount_received:p.amount,currency:'usd',status:'requires_confirmation'};return intent;},
   confirm:async()=>{calls.push(['confirm']);return {...intent,status:options.status||'succeeded'};},
  }};
  const context=vm.createContext({chargeCollectionCents,closeTollCollectionPaths,crypto,Date,Error,
@@ -61,3 +61,21 @@ test('in-progress saved card cannot start another provider collection',async()=>
 test('invalid allocated counters cannot create a negative or overlarge collection',()=>{for(const c of [{total_amount:26,allocation_managed:true,allocated_payment_cents:2601},{total_amount:26,allocation_managed:true,allocated_payment_cents:-1}])assert.throws(()=>chargeCollectionCents(c));});
 
 test('checkout after a failed saved-card attempt clears its starting marker and remains resumable',async()=>{const f=fixture({charge:{stripe_payment_intent_id:'pi_failed',admin_charge_attempted_at:'2026-11-11'}});await f.checkout();assert.equal(f.charge.admin_charge_attempted_at,null);await f.checkout();});
+
+test('individual toll uses a posted embedded or hosted payment even without a legacy rental customer',async()=>{
+ for(const adminCard of [true,false]){
+  const f=fixture({rental:{stripe_customer_id:null,stripe_payment_intent_id:null},
+   history:[{request:{adminCard},rental_id:'rental',funding_kind:'stripe',status:'posted',stripe_payment_intent_id:'pi_first'}],
+   intents:{pi_first:{status:'succeeded',customer:'cus_first',payment_method:{type:'card',id:'pm_first',customer:'cus_first'}}}});
+  assert.equal((await f.saved()).status,'succeeded');
+  assert.deepEqual(f.calls.find(c=>c[0]==='card'),['card','cus_first','pm_first']);
+ }
+});
+test('unattached, mismatched, foreign and non-card methods leave the link and balance intact',async()=>{
+ const original={status:'succeeded',customer:'cus',payment_method:{id:'pm',customer:'cus',type:'card'}};
+ for(const patch of [{customer:null},{metadata:{rental_id:'other'}},{metadata:{user_id:'other'}},{payment_method:{customer:null,type:'card'}},{payment_method:{customer:'wrong',type:'card'}},{payment_method:{customer:'cus',type:'klarna'}}]){
+  const f=fixture({charge:{stripe_checkout_session_id:'cs_prior'},intents:{pi_original:{...original,...patch}}});
+  assert.equal((await f.saved()).status,'customer_action_required');
+  assert.equal(f.calls.some(c=>['expire','intent','post'].includes(c[0])),false);
+ }
+});

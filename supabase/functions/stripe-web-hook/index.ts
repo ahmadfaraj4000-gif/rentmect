@@ -2679,6 +2679,7 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
   const session = await stripe!.checkout.sessions.create({
     mode: "payment",
     ...(inline ? accountPresentation(email,successUrl) : {success_url:successUrl,cancel_url:cancelUrl}),
+    customer_creation: "always",
     client_reference_id: request.id,
     metadata,
     payment_intent_data: {
@@ -2966,6 +2967,10 @@ async function chargeSavedCard(req: Request, payload: CheckoutPayload) {
     if (existingIntent.status !== "canceled") await stripe!.paymentIntents.cancel(existingIntent.id);
   }
 
+  const card = await allocatedSavedCard(charge.rental_id,charge.user_id);
+  if (!card) return {status:'customer_action_required',reason:'No reusable card is saved for this rental. Use a Stripe payment link.'};
+  const {customer:stripeCustomerId,method:paymentMethodId} = card;
+
   // Close any customer Checkout session before attempting the saved card, so
   // the same charge cannot be paid through both paths.
   if (charge.stripe_checkout_session_id?.startsWith("cs_") && !previouslyPosted) {
@@ -2974,70 +2979,6 @@ async function chargeSavedCard(req: Request, payload: CheckoutPayload) {
       return { status: "processing", reason: "The customer Checkout payment is already being confirmed." };
     }
     if (checkout.status === "open") await stripe!.checkout.sessions.expire(checkout.id);
-  }
-
-  const { data: rental, error: rentalError } = await adminClient!
-    .from("rentals")
-    .select("id, user_id, stripe_customer_id, stripe_payment_intent_id")
-    .eq("id", charge.rental_id)
-    .single();
-  if (rentalError || !rental) throw new Error(rentalError?.message || "Rental not found.");
-
-  let stripeCustomerId = rental.stripe_customer_id || charge.stripe_customer_id || "";
-  let sourcePaymentIntentId = rental.stripe_payment_intent_id || "";
-  if (!stripeCustomerId) {
-    const { data: priorRentals } = await adminClient!
-      .from("rentals")
-      .select("id, user_id, stripe_customer_id, stripe_payment_intent_id")
-      .eq("user_id", charge.user_id)
-      .eq("payment_provider", "stripe")
-      .not("stripe_customer_id", "is", null)
-      .order("paid_at", { ascending: false })
-      .limit(1);
-    if (priorRentals?.[0]) {
-      stripeCustomerId = priorRentals[0].stripe_customer_id || "";
-      sourcePaymentIntentId = priorRentals[0].stripe_payment_intent_id || "";
-    }
-  }
-  if (!stripeCustomerId) {
-    const { data: priorCharges } = await adminClient!
-      .from("rental_charge_items")
-      .select("stripe_customer_id, stripe_payment_intent_id")
-      .eq("user_id", charge.user_id)
-      .eq("status", "paid")
-      .not("stripe_customer_id", "is", null)
-      .order("paid_at", { ascending: false })
-      .limit(1);
-    if (priorCharges?.[0]) {
-      stripeCustomerId = priorCharges[0].stripe_customer_id || "";
-      sourcePaymentIntentId = priorCharges[0].stripe_payment_intent_id || "";
-    }
-  }
-  if (!stripeCustomerId) {
-    return { status: "customer_action_required", reason: "No saved Stripe customer exists. The customer payment link remains available." };
-  }
-
-  let paymentMethodId = "";
-  if (sourcePaymentIntentId) {
-    const sourceIntent = await stripe!.paymentIntents.retrieve(sourcePaymentIntentId);
-    paymentMethodId = typeof sourceIntent.payment_method === "string"
-      ? sourceIntent.payment_method
-      : sourceIntent.payment_method?.id || "";
-  }
-  if (!paymentMethodId) {
-    const stripeCustomer = await stripe!.customers.retrieve(stripeCustomerId);
-    if (!stripeCustomer.deleted) {
-      paymentMethodId = typeof stripeCustomer.invoice_settings.default_payment_method === "string"
-        ? stripeCustomer.invoice_settings.default_payment_method
-        : stripeCustomer.invoice_settings.default_payment_method?.id || "";
-    }
-  }
-  if (!paymentMethodId) {
-    const methods = await stripe!.paymentMethods.list({ customer: stripeCustomerId, type: "card", limit: 10 });
-    paymentMethodId = methods.data[0]?.id || "";
-  }
-  if (!paymentMethodId) {
-    return { status: "customer_action_required", reason: "No reusable card is saved. The customer payment link remains available." };
   }
 
   const currentAttempt = Number(charge.admin_charge_attempts || 0);
@@ -3392,33 +3333,50 @@ async function confirmAllocatedStripe(receiptId: string, sessionId: string | nul
   if(recoveryError)throw recoveryError;
   return data;
 }
+// Both staff collection paths use the first reusable card on this rental.
+// Allocated receipts may be the only record of a deposit or partial payment.
 async function allocatedSavedCard(rentalId: string, userId: string) {
-  const {data:latest,error:latestError}=await adminClient!.from('external_payment_receipts')
-    .select('stripe_payment_intent_id,rentals!inner(user_id)').eq('rentals.user_id',userId).eq('funding_kind','stripe').eq('status','posted')
-    .not('stripe_payment_intent_id','is',null).order('posted_at',{ascending:false}).limit(1).maybeSingle();
-  if(latestError)throw latestError;
-  if(latest?.stripe_payment_intent_id){
-    const previous=await stripe!.paymentIntents.retrieve(latest.stripe_payment_intent_id);
-    const customer=typeof previous.customer==='string'?previous.customer:previous.customer?.id;
-    const method=typeof previous.payment_method==='string'?previous.payment_method:previous.payment_method?.id;
-    if(customer&&method)return {customer,method};
+  const [rental,receipts,charges,extensions] = await Promise.all([
+    adminClient!.from('rentals').select('stripe_payment_intent_id,stripe_customer_id,paid_at')
+      .eq('id',rentalId).eq('user_id',userId).single(),
+    adminClient!.from('external_payment_receipts').select('stripe_payment_intent_id,posted_at')
+      .eq('rental_id',rentalId).eq('funding_kind','stripe').eq('status','posted')
+      .not('stripe_payment_intent_id','is',null).order('posted_at'),
+    adminClient!.from('rental_charge_items').select('stripe_payment_intent_id,paid_at')
+      .eq('rental_id',rentalId).eq('user_id',userId).eq('status','paid')
+      .not('stripe_payment_intent_id','is',null).order('paid_at'),
+    adminClient!.from('rental_extension_requests').select('stripe_payment_intent_id,paid_at')
+      .eq('rental_id',rentalId).eq('user_id',userId).eq('payment_status','paid')
+      .not('stripe_payment_intent_id','is',null).order('paid_at'),
+  ]);
+  for (const result of [rental,receipts,charges,extensions]) if (result.error) throw result.error;
+  if (!rental.data) throw new HttpError('Rental owner changed. Refresh before charging.',409);
+  const sources = [rental.data,...(receipts.data||[]),...(charges.data||[]),...(extensions.data||[])];
+  const paidTime = (row: {posted_at?:string;paid_at?:string}) =>
+    Date.parse(row.posted_at || row.paid_at || '') || Number.MAX_SAFE_INTEGER;
+  sources.sort((a,b)=>paidTime(a)-paidTime(b));
+  const seen = new Set<string>();
+  for (const row of sources) {
+    const id = row.stripe_payment_intent_id;
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const intent = await stripe!.paymentIntents.retrieve(id,{expand:['payment_method']});
+    if (intent.status !== 'succeeded' || !intent.customer || !intent.payment_method) continue;
+    if ((intent.metadata?.rental_id && intent.metadata.rental_id !== rentalId) ||
+        (intent.metadata?.user_id && intent.metadata.user_id !== userId)) continue;
+    const customer = typeof intent.customer==='string' ? intent.customer : intent.customer.id;
+    const method = typeof intent.payment_method==='string'
+      ? await stripe!.paymentMethods.retrieve(intent.payment_method) : intent.payment_method;
+    const owner = typeof method.customer==='string' ? method.customer : method.customer?.id;
+    if (method.type==='card' && owner===customer) return {customer,method:method.id};
   }
-  const { data: sources, error } = await adminClient!.from('rentals').select('id,stripe_customer_id,stripe_payment_intent_id')
-    .eq('user_id', userId).not('stripe_customer_id','is',null).order('paid_at',{ascending:false}).limit(20);
-  if (error) throw error;
-  let source = sources?.find((r: {id:string}) => r.id === rentalId) || sources?.[0];
-  if (!source) {
-    const {data,error} = await adminClient!.from('rental_charge_items').select('id,stripe_customer_id,stripe_payment_intent_id')
-      .eq('user_id',userId).eq('status','paid').not('stripe_customer_id','is',null).order('paid_at',{ascending:false}).limit(1);
-    if(error)throw error;source=data?.[0];
+  // Legacy rentals can have a customer reference without an intent.
+  if (!seen.size && rental.data.stripe_customer_id) {
+    const customer = rental.data.stripe_customer_id;
+    const cards = await stripe!.paymentMethods.list({customer,type:'card',limit:2});
+    if (cards.data.length===1) return {customer,method:cards.data[0].id};
   }
-  if (!source?.stripe_customer_id) throw new HttpError('No saved card is available. Use Send Stripe link or Copy link.',409);
-  let method = '';
-  if(source.stripe_payment_intent_id){const prior=await stripe!.paymentIntents.retrieve(source.stripe_payment_intent_id);method=typeof prior.payment_method==='string'?prior.payment_method:prior.payment_method?.id||'';}
-  if(!method){const customer=await stripe!.customers.retrieve(source.stripe_customer_id);if(!customer.deleted){const value=customer.invoice_settings.default_payment_method;method=typeof value==='string'?value:value?.id||'';}}
-  if(!method){const cards=await stripe!.paymentMethods.list({customer:source.stripe_customer_id,type:'card',limit:1});method=cards.data[0]?.id||'';}
-  if(!method)throw new HttpError('No saved card is available. Use Send Stripe link or Copy link.',409);
-  return {customer:source.stripe_customer_id,method};
+  return null;
 }
 async function createAllocatedSession(req:Request,payload:CheckoutPayload,rental:{id:string,user_id:string},id:string,request:Record<string,number>,inline=false) {
   const metadata={target_type:'allocated_payment',receipt_id:id,rental_id:rental.id,user_id:rental.user_id};
@@ -3487,7 +3445,11 @@ async function adminCardPayment(req: Request, payload: CheckoutPayload) {
   if (prepareError) throw prepareError;
   if (prepared.status !== 'pending') return prepared;
   await closeTollCollectionPaths(stripe,prepared.charges);
+  const customer = await stripe!.customers.create({
+    metadata:{rental_id:rentalId,user_id:rental.user_id},
+  },{idempotencyKey:'admin-card-customer-'+id});
   const intent = await stripe!.paymentIntents.create({
+    customer:customer.id,setup_future_usage:'off_session',
     amount:Number(payment.amountCents),currency:'usd',payment_method_types:['card'],
     metadata:{target_type:'allocated_payment',receipt_id:id,rental_id:rentalId,user_id:rental.user_id},
   },{idempotencyKey:'admin-card-'+id});
@@ -3533,7 +3495,9 @@ async function allocatedStripePayment(req: Request, payload: CheckoutPayload) {
     if(checkout && (!existing || existing.request?.origin==='admin_checkout')) request.origin='admin_checkout';
     if(request.collectionMode==='saved_card' && !existing?.stripe_payment_intent_id) await requireBookingSteps(rental.id);
   }
-  const card=request.collectionMode==='saved_card' && !existing?.stripe_payment_intent_id ? await allocatedSavedCard(rental.id,rental.user_id) : null;
+  const needsCard=request.collectionMode==='saved_card' && !existing?.stripe_payment_intent_id && !cancel;
+  const card=needsCard ? await allocatedSavedCard(rental.id,rental.user_id) : null;
+  if(needsCard && !card)throw new HttpError('No reusable card is saved for this rental. Use a Stripe payment link.',409);
   const {data:prepared,error:prepareError}=await adminClient!.rpc('service_prepare_external_payment',{p_id:id,p_rental_id:rental.id,p_actor_id:admin.user.id,p_request:request});
   if(prepareError)throw prepareError;if(prepared.status!=='pending')return prepared;
   await closeTollCollectionPaths(stripe,prepared.charges);
