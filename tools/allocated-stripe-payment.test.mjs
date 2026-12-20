@@ -6,8 +6,8 @@ function fixture(options={}){
  let receipt=options.receipt||null,session=null,intent=null;const calls=[];
  const request={version:2,kind:'rental_payment',funding:'stripe',paymentMethod:'card',receivedDate:'2026-11-11',amountCents:90000,rentalAmountCents:81367,creditAmountCents:7633,expectedRentalDueCents:81367,charges:[{id:'toll',amountCents:1000,expectedRemainingCents:2600}]};
  class Query{constructor(t){this.t=t;this.filters=[];}select(){return this;}delete(){return this;}upsert(row){calls.push(['offer',row]);return {error:null};}update(){return this;}in(k,v){this.filters.push(x=>v.includes(x[k]));return this;}eq(k,v){this.filters.push(x=>x[k]===v);return this;}not(){return this;}order(){return this;}limit(){return this;}single(){this.one=true;return this;}maybeSingle(){this.one=true;return this;}then(ok,no){const rows=(this.t==='external_payment_receipts'?(receipt?[receipt]:[]):this.t==='rentals'?[{id:'rental',user_id:'customer',stripe_customer_id:'cus',stripe_payment_intent_id:'pi_old'}]:[]).filter(x=>this.filters.every(f=>f(x)));return Promise.resolve({data:structuredClone(this.one?rows[0]||null:rows),error:null}).then(ok,no);}}
- const stripe={checkout:{sessions:{create:async(params,key)=>{calls.push(['checkout',params,key]);session={id:'cs_new',url:'https://checkout.stripe.com/synthetic',status:'open',payment_status:'unpaid',amount_total:90000,currency:'usd'};return session;},retrieve:async()=>session,expire:async()=>{calls.push(['expire']);session={...session,status:'expired'};return session;}}},paymentIntents:{create:async(params,key)=>{calls.push(['createIntent',params,key]);intent={id:'pi_new',status:'requires_confirmation',amount_received:90000,currency:'usd'};return intent;},retrieve:async id=>id==='pi_old'?{payment_method:'pm'}:intent,confirm:async(id,params,key)=>{calls.push(['confirm',id,key]);intent={...intent,status:options.cardStatus||'succeeded'};return intent;},cancel:async()=>{calls.push(['cancelIntent']);intent={...intent,status:'canceled'};return intent;}},customers:{retrieve:async()=>({invoice_settings:{default_payment_method:'pm'}})},paymentMethods:{list:async()=>({data:[{id:'pm'}]})}};
- const context=vm.createContext({URL,siteUrl:"https://login.rentmect.com",stripe,closeTollCollectionPaths,Error,Number,JSON,HttpError:Error,assertPaymentCreationEnabled(){},checkoutUrls:()=>({successUrl:'https://example.test/return',cancelUrl:'https://example.test/cancel'}),requireAdmin:async()=>{if(options.denied)throw Error('Denied');return{user:{id:'admin'}};},adminClient:{from:t=>new Query(t),rpc:async(name,args)=>{
+ const stripe={checkout:{sessions:{create:async(params,key)=>{calls.push(['checkout',params,key]);session={id:'cs_new',url:'https://checkout.stripe.com/synthetic',status:'open',payment_status:'unpaid',amount_total:90000,currency:'usd'};return session;},retrieve:async()=>session,expire:async()=>{calls.push(['expire']);session={...session,status:'expired'};return session;}}},paymentIntents:{create:async(params,key)=>{calls.push(['createIntent',params,key]);intent={id:'pi_new',amount:params.amount,client_secret:'fake_secret',status:'requires_confirmation',amount_received:90000,currency:'usd'};return intent;},retrieve:async id=>id==='pi_old'?{payment_method:'pm'}:intent,confirm:async(id,params,key)=>{calls.push(['confirm',id,key]);intent={...intent,status:options.cardStatus||'succeeded'};return intent;},cancel:async()=>{calls.push(['cancelIntent']);intent={...intent,status:'canceled'};return intent;}},customers:{retrieve:async()=>({invoice_settings:{default_payment_method:'pm'}})},paymentMethods:{list:async()=>({data:[{id:'pm'}]})}};
+ const context=vm.createContext({Deno:{env:{get:()=> 'pk_test_demo'}},stripeSecretKey:'sk_test_demo',URL,siteUrl:"https://login.rentmect.com",stripe,closeTollCollectionPaths,Error,Number,JSON,HttpError:Error,assertPaymentCreationEnabled(){},checkoutUrls:()=>({successUrl:'https://example.test/return',cancelUrl:'https://example.test/cancel'}),requireAdmin:async()=>{if(options.denied)throw Error('Denied');return{user:{id:'admin'}};},adminClient:{from:t=>new Query(t),rpc:async(name,args)=>{
   if(name==='booking_payment_checklist')return {data:options.missing||[]};
   calls.push([name,args]);
   if(name==='service_prepare_external_payment'){
@@ -18,7 +18,7 @@ function fixture(options={}){
   if(name==='service_confirm_allocated_stripe'){receipt.status=args.p_cancel?'cancelled':'posted';receipt.result={status:receipt.status,amountCents:90000,creditAmountCents:7633};return{data:receipt.result};}
   throw Error(name);
  }}});vm.runInContext(code,context);
- return{calls,get receipt(){return receipt;},get session(){return session;},setPaid(){session={...session,status:'complete',payment_status:'paid',payment_intent:'pi_checkout'};},run:(action='admin_create_allocated_stripe',payment=request)=>context.allocatedStripePayment({}, {action,rentalId:'rental',idempotencyKey:'key',externalPayment:payment}),resume:()=>context.resumeAllocatedCheckout('rental')};
+ return{calls,card:action=>context.adminCardPayment({}, {action,rentalId:'rental',idempotencyKey:'key',externalPayment:request}),setStatus:status=>{intent.status=status;},get receipt(){return receipt;},get session(){return session;},setPaid(){session={...session,status:'complete',payment_status:'paid',payment_intent:'pi_checkout'};},run:(action='admin_create_allocated_stripe',payment=request)=>context.allocatedStripePayment({}, {action,rentalId:'rental',idempotencyKey:'key',externalPayment:payment}),resume:()=>context.resumeAllocatedCheckout('rental')};
 }
 test('Stripe overpayment checkout uses exact total, binds before returning, resumes and posts once',async()=>{const f=fixture();assert.equal((await f.run()).url,'https://checkout.stripe.com/synthetic');assert.equal(f.calls.find(c=>c[0]==='checkout')[1].line_items[0].price_data.unit_amount,90000);await f.run();assert.equal(f.calls.filter(c=>c[0]==='checkout').length,1);assert.equal((await f.resume()).sessionId,'cs_new');f.setPaid();assert.equal((await f.run()).status,'posted');await f.run();assert.equal(f.calls.filter(c=>c[0]==='service_confirm_allocated_stripe').length,1);});
 test('saved card is bound before confirmation and posts only after success',async()=>{const f=fixture();assert.equal((await f.run('admin_charge_allocated_stripe')).status,'posted');assert.ok(f.calls.findIndex(c=>c[0]==='service_bind_allocated_stripe')<f.calls.findIndex(c=>c[0]==='confirm'));assert.equal(f.calls.find(c=>c[0]==='createIntent')[1].amount,90000);});
@@ -48,4 +48,35 @@ test('direct staff checkout with missing documents opens Stripe once and leaves 
  assert.equal(f.calls.filter(([kind])=>kind==='checkout').length,1);
  assert.equal(f.calls.some(([kind])=>kind==='offer'),false);
  assert.equal(f.receipt.status,'pending');
+});
+
+test('admin card fields reserve nothing, Pay binds only a card and success posts exactly once', async()=>{
+ const f=fixture({missing:['signed agreement']});
+ assert.equal((await f.card('admin_card_config')).publishableKey,'pk_test_demo');
+ assert.deepEqual(f.calls,[]);
+ const ready=await f.card('admin_card_start');
+ assert.equal(ready.clientSecret,'fake_secret');
+ assert.equal(f.receipt.stripe_payment_intent_id,'pi_new');
+ assert.equal(f.receipt.request.adminCard,true);
+ assert.equal(f.receipt.request.origin,'admin_checkout');
+ assert.equal(JSON.stringify(f.receipt).includes('fake_secret'),false);
+ assert.deepEqual([...f.calls.find(c=>c[0]==='createIntent')[1].payment_method_types],['card']);
+ await assert.rejects(f.run('admin_charge_allocated_stripe'),/embedded/);
+ f.setStatus('processing');
+ assert.equal((await f.card('admin_card_resolve')).status,'pending');
+ f.setStatus('succeeded');
+ for(let i=0;i<2;i++)assert.equal((await f.card('admin_card_resolve')).status,'posted');
+ assert.equal(f.calls.filter(c=>c[0]==='service_confirm_allocated_stripe').length,1);
+});
+test('unpaid embedded attempts cancel before releasing money for cash and cannot cancel shared links',async()=>{
+ const f=fixture();
+ await f.card('admin_card_start');
+ f.setStatus('requires_payment_method');
+ assert.equal((await f.card('admin_card_resolve')).status,'cancelled');
+ assert.equal(f.calls.at(-2)[0],'cancelIntent');
+ assert.equal(f.calls.at(-1)[1].p_cancel,true);
+ const link=fixture();await link.run();
+ await assert.rejects(link.card('admin_card_resolve'),/embedded/);
+ assert.equal(link.session.status,'open');
+ await assert.rejects(fixture({denied:true}).card('admin_card_start'),/Denied/);
 });

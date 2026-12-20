@@ -39,6 +39,27 @@ begin
   raise exception 'Duplicate accepted';
  exception when others then if sqlerrm not like 'A payment request%' then raise; end if; end;
  perform service_confirm_allocated_stripe(k,null,null,0,'usd',true);
+ -- Exercise both staff paths against the same unsigned rental and roll
+ -- each scenario back so the existing customer payment still runs.
+ declare
+   card jsonb:=(req->'request') || '{"origin":"admin_checkout","adminCard":true,"collectionMode":"checkout"}'::jsonb;
+   cash jsonb:=(card-'adminCard'-'origin'-'collectionMode') || '{"funding":"external","paymentMethod":"cash"}'::jsonb;
+   cid uuid:=gen_random_uuid(); eid uuid:=gen_random_uuid();
+ begin
+   perform service_prepare_external_payment(cid,rid,staff,card);
+   perform service_bind_allocated_stripe(cid,null,'pi_embedded',null);
+   begin
+     perform service_confirm_allocated_stripe(cid,null,'pi_embedded',51306,'usd');
+     perform service_confirm_allocated_stripe(cid,null,'pi_embedded',51306,'usd');
+     assert (select payment_status='paid' and not agreement_signed from rentals where id=rid);
+     raise exception using errcode='P1234';
+   exception when sqlstate 'P1234' then null; end;
+   perform service_confirm_allocated_stripe(cid,null,'pi_embedded',0,'usd',true);
+   perform service_prepare_external_payment(eid,rid,staff,cash);
+   perform service_finish_external_payment(eid,staff,false);
+   assert (select payment_status='paid' and not agreement_signed from rentals where id=rid);
+   raise exception using errcode='P1234';
+ exception when sqlstate 'P1234' then null; end;
  req:=service_prepare_customer_booking(rid,uid,51306);
  k:=(req->>'receiptId')::uuid;
  perform service_bind_allocated_stripe(k,'cs_test',null,null);
