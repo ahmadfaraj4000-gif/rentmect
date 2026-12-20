@@ -20,7 +20,7 @@ begin
  req:=jsonb_build_object('version',2,'kind','rental_payment','funding','stripe','collectionMode','checkout',
  'charges','[]'::jsonb,'amountCents',81367,'depositAmountCents',30000,'rentalAmountCents',51367,
  'creditAmountCents',0,'expectedRentalDueCents',51367,'expectedDepositDueCents',30000,
- 'paymentMethod','card','receivedDate',current_date);
+ 'paymentMethod','card','receivedDate',(now() at time zone 'America/New_York')::date);
  insert into booking_payment_requests(id,rental_id,user_id,actor_id,request) values(k,rid,uid,staff,req);
  assert my_booking_payment_status(rid) is null;
  begin
