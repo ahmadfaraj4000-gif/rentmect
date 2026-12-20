@@ -17,7 +17,7 @@ const corsHeaders = {
 
 type CheckoutPayload = {
   discountCode?: string;
-  action?: "prepare_booking_checkout" | "apply_booking_discount" | "review_deposit" | "admin_create_allocated_stripe" | "admin_charge_allocated_stripe" | "admin_cancel_allocated_stripe" | "admin_record_external_payment" | "admin_cancel_external_payment" | "admin_record_external_tolls" | "admin_cancel_external_tolls" | "merchant_create_checkout" | "create_checkout" | "confirm_checkout" | "admin_create_checkout" | "admin_create_installment_checkout" | "admin_create_charge_checkout" | "admin_create_extension_checkout" | "admin_charge_saved_card" | "admin_waive_rental_charge" | "admin_record_external_charge" | "admin_apply_manual_discount" | "admin_apply_rental_amendment" | "admin_apply_vehicle_swap" | "admin_apply_rental_extension_revision" | "admin_apply_rental_extension" | "admin_record_external_balance" | "refund_rental_payment" | "cancel_before_pickup_refund_deposit" | "release_deposit" | "deduct_deposit_charges" | "settle_deposit_charges" | "release_due_deposits" | "create_identity_verification" | "get_identity_verification";
+  action?: "admin_card_config" | "admin_card_start" | "admin_card_resolve" | "prepare_booking_checkout" | "apply_booking_discount" | "review_deposit" | "admin_create_allocated_stripe" | "admin_charge_allocated_stripe" | "admin_cancel_allocated_stripe" | "admin_record_external_payment" | "admin_cancel_external_payment" | "admin_record_external_tolls" | "admin_cancel_external_tolls" | "merchant_create_checkout" | "create_checkout" | "confirm_checkout" | "admin_create_checkout" | "admin_create_installment_checkout" | "admin_create_charge_checkout" | "admin_create_extension_checkout" | "admin_charge_saved_card" | "admin_waive_rental_charge" | "admin_record_external_charge" | "admin_apply_manual_discount" | "admin_apply_rental_amendment" | "admin_apply_vehicle_swap" | "admin_apply_rental_extension_revision" | "admin_apply_rental_extension" | "admin_record_external_balance" | "refund_rental_payment" | "cancel_before_pickup_refund_deposit" | "release_deposit" | "deduct_deposit_charges" | "settle_deposit_charges" | "release_due_deposits" | "create_identity_verification" | "get_identity_verification";
   presentation?: "inline";
   targetType?: "rental" | "extension" | "charge";
   rentalId?: string;
@@ -3437,6 +3437,69 @@ async function createAllocatedSession(req:Request,payload:CheckoutPayload,rental
   },{idempotencyKey:`allocated-checkout-${id}`});
 }
 
+// Card fields are mounted without taking a reservation lock. Only Pay starts
+// an attempt. Never expose an intent secret until it is bound to this receipt.
+async function adminCardPayment(req: Request, payload: CheckoutPayload) {
+  const admin = await requireAdmin(req, 'payment.collect');
+  const resolving = payload.action === 'admin_card_resolve';
+  if (!resolving) assertPaymentCreationEnabled();
+  const publishableKey = Deno.env.get('STRIPE_PUBLISHABLE_KEY') || '';
+  if (!resolving && !publishableKey.startsWith(stripeSecretKey.includes('_live_') ? 'pk_live_' : 'pk_test_'))
+    throw new HttpError('Card checkout is unavailable.', 503);
+  if (payload.action === 'admin_card_config') return {publishableKey};
+
+  const {idempotencyKey:id, rentalId} = payload;
+  if (!id || !rentalId) throw new HttpError('A reservation and payment key are required.', 400);
+  const {data:receipt,error} = await adminClient!.from('external_payment_receipts').select('*').eq('id',id).maybeSingle();
+  if (error) throw error;
+  if (receipt && (receipt.rental_id !== rentalId || receipt.funding_kind !== 'stripe' ||
+      receipt.request?.adminCard !== true || receipt.stripe_checkout_session_id))
+    throw new HttpError('This is not an embedded card payment for this rental.',409);
+  if (receipt && receipt.status !== 'pending') return {...receipt.result,status:receipt.status};
+
+  if (resolving) {
+    if (!receipt) return {status:'cancelled'};
+    const intentId = receipt.stripe_payment_intent_id;
+    if (intentId) {
+      let intent = await stripe!.paymentIntents.retrieve(intentId);
+      if (intent.status === 'succeeded')
+        return await confirmAllocatedStripe(id,null,intent.id,intent.amount_received,intent.currency);
+      if (['requires_payment_method','requires_confirmation','requires_action'].includes(intent.status))
+        intent = await stripe!.paymentIntents.cancel(intentId);
+      if (intent.status !== 'canceled') return {status:'pending',receiptId:id};
+    }
+    // An unbound intent cannot have been submitted. Concurrent bind will fail
+    // under the reservation lock if this cancellation wins.
+    const {data,error:cancelError} = await adminClient!.rpc('service_confirm_allocated_stripe',
+      {p_id:id,p_session:null,p_intent:intentId || null,p_amount:0,p_currency:'usd',p_cancel:true});
+    if (cancelError) throw cancelError;
+    return data;
+  }
+
+  const payment = payload.externalPayment;
+  if (!payment || payment.version !== 2 || !Number.isSafeInteger(payment.amountCents) || Number(payment.amountCents)<50)
+    throw new HttpError('Enter at least $0.50 for Stripe.',400);
+  const {data:rental,error:rentalError} = await adminClient!.from('rentals').select('id,user_id,status').eq('id',rentalId).single();
+  if (rentalError || !rental || rental.status === 'cancelled') throw new HttpError('Reservation unavailable.',409);
+  const request = {...payment,funding:'stripe',paymentMethod:'card',origin:'admin_checkout',collectionMode:'checkout',adminCard:true};
+  const {data:prepared,error:prepareError} = await adminClient!.rpc('service_prepare_external_payment',
+    {p_id:id,p_rental_id:rentalId,p_actor_id:admin.user.id,p_request:request});
+  if (prepareError) throw prepareError;
+  if (prepared.status !== 'pending') return prepared;
+  await closeTollCollectionPaths(stripe,prepared.charges);
+  const intent = await stripe!.paymentIntents.create({
+    amount:Number(payment.amountCents),currency:'usd',payment_method_types:['card'],
+    metadata:{target_type:'allocated_payment',receipt_id:id,rental_id:rentalId,user_id:rental.user_id},
+  },{idempotencyKey:'admin-card-'+id});
+  const {error:bindError} = await adminClient!.rpc('service_bind_allocated_stripe',{p_id:id,p_session:null,p_intent:intent.id});
+  if (bindError) {
+    const current = await stripe!.paymentIntents.retrieve(intent.id);
+    if (current.status === 'requires_payment_method') await stripe!.paymentIntents.cancel(intent.id);
+    throw bindError;
+  }
+  return {status:'ready',clientSecret:intent.client_secret,amountCents:intent.amount};
+}
+
 async function allocatedStripePayment(req: Request, payload: CheckoutPayload) {
   assertPaymentCreationEnabled();
   const admin = await requireAdmin(req,'payment.collect');
@@ -3447,6 +3510,8 @@ async function allocatedStripePayment(req: Request, payload: CheckoutPayload) {
   const {data:existing,error:readError}=await adminClient!.from('external_payment_receipts').select('*').eq('id',id).maybeSingle();
   if(readError)throw readError;
   if(existing && (existing.rental_id!==rental.id || existing.funding_kind!=='stripe'))throw new HttpError('Payment key belongs to another collection.',409);
+  if(existing?.request?.adminCard === true || payload.externalPayment?.adminCard === true)
+    throw new HttpError('Use the embedded card payment controls.',409);
   if(existing?.status==='posted')return existing.result;
   if(existing?.status==='cancelled')return {status:'cancelled',receiptId:id};
   const cancel=payload.action==='admin_cancel_allocated_stripe';
@@ -4025,6 +4090,8 @@ async function handleApiAction(req: Request) {
   }
 
   const payload = await req.json() as CheckoutPayload;
+  if (['admin_card_config','admin_card_start','admin_card_resolve'].includes(payload.action || ''))
+    return json(await adminCardPayment(req,payload));
   if (['admin_create_allocated_stripe','admin_charge_allocated_stripe','admin_cancel_allocated_stripe'].includes(payload.action || '')) return json(await allocatedStripePayment(req,payload));
   if (payload.action === "apply_booking_discount") {
     const user = await getUser(req);
