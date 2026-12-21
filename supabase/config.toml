@@ -43,3 +43,7 @@ content_path = "./supabase/templates/confirm-email.html"
 [functions.identity-phone-link]
 # Sending authenticates the renter. Opening requires the one-time SMS token.
 verify_jwt = false
+
+[functions.transfer-rental-funds]
+# User JWT verified with auth.getUser; staff privileges rechecked under database locks.
+verify_jwt = false
