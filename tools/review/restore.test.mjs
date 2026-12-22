@@ -1,0 +1,66 @@
+import {start,sql} from './postgres.mjs'
+import {readFileSync,readdirSync} from 'node:fs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+test('Restore an inspected rental and manage only manual maintenance holds',()=>{
+ const {admin,customer,rental}=start({migrate:false})
+ const migration=prefix=>readFileSync('supabase/migrations/'+readdirSync('supabase/migrations').find(n=>n.startsWith(prefix)),'utf8')
+ for(const file of readdirSync('supabase/migrations').sort().filter(n=>n>='20261111190000'&&n<'20261112090000'||n.startsWith('202611140720')||n.startsWith('2026111501')))sql(migration(file))
+ const staff=migration('20261123230000')
+ sql(staff.slice(staff.indexOf('create table'),staff.indexOf('insert into public.rental_operations_staff'))+
+ "insert into public.rental_operations_staff values('"+admin+"','Fixture');"+
+ staff.slice(staff.indexOf('create function'),staff.indexOf('insert into storage.buckets')))
+ for(const version of ['20261108010000','20261108020000','20261123235000','20261124011000','20261124012000','20261222040000'])sql(migration(version))
+ const as=(who,q)=>sql("set role authenticated;set request.jwt.claim.sub='"+who+"';"+q)
+ const car=sql("select vehicle_id from rentals where id='"+rental+"'")
+ const inspect="select status from admin_inspect_and_complete_rental_return('"+rental+"',1100,true,true,true,false,'release',null,'available',false,'{}');"
+ sql("set session_replication_role=replica;update rentals set deposit_held_amount=300,deposit_status='held' where id='"+rental+"'")
+ assert.equal(as(admin,inspect),'completed')
+ const when=sql("select inspection_completed_at from rentals where id='"+rental+"'")
+ const restore="select undo_rental_return('"+rental+"',null,'"+when+"')->>'status'"
+ assert.throws(()=>as(customer,restore),/access required/)
+ assert.throws(()=>as(admin,restore.replace(when,'2000-01-01')),/return changed/)
+ const fixture=q=>sql('set session_replication_role=replica;'+q)
+ fixture(`update rentals set deposit_held_amount=0 where id='${rental}'`)
+ assert.throws(()=>as(admin,restore),/no longer awaiting/)
+ fixture(`update rentals set deposit_held_amount=300 where id='${rental}'`)
+ const pending=fixture(`insert into pending_bookings(vehicle_id,pickup_date,pickup_time,return_date,return_time,expires_at)
+   values('${car}',current_date+5,'9:00 AM',current_date+6,'9:00 AM',now()+interval '25 minutes') returning id`)
+ assert.throws(()=>as(admin,restore),/reserved for someone else/)
+ fixture(`update pending_bookings set expires_at=now()-interval '1 minute' where id='${pending}'`)
+ const other=fixture(`insert into rentals(user_id,vehicle_id,pickup_date,pickup_time,return_date,return_time,status,rental_total)
+    values('${admin}','${car}',current_date+20,'9:00 AM',current_date+21,'9:00 AM','approved',69) returning id`)
+ assert.throws(()=>as(admin,restore),/reserved for someone else/)
+ fixture(`update rentals set status='active',return_date=current_date-1,pickup_date=current_date-2 where id='${other}'`)
+ assert.throws(()=>as(admin,restore),/reserved for someone else/)
+ fixture(`update rentals set status='cancelled' where id='${other}';
+   insert into rental_vehicle_assignments(rental_id,vehicle_id,assigned_from,assigned_until,source)
+   values('${other}','${car}',now()+interval '20 days',now()+interval '21 days','initial')`)
+ fixture(`update rentals set damage_deposit_hold=true where id='${rental}'`)
+ assert.throws(()=>as(admin,restore),/no longer awaiting/)
+ fixture(`update rentals set damage_deposit_hold=false where id='${rental}'`)
+ const block=fixture(`insert into vehicle_availability_blocks(vehicle_id,block_type,label,start_date,end_date,start_time,end_time,active)
+   values('${car}','maintenance','Service',current_date+10,current_date+11,'9:00 AM','5:00 PM',true) returning id`)
+ const window=()=>sql(`select jsonb_build_object('start_date',start_date,'end_date',end_date,'start_time',start_time,'end_time',end_time)
+    from vehicle_availability_blocks where id='${block}'`)
+ const change=(expected,next)=>`select (admin_change_booking_maintenance('${block}','${car}','${expected}',${next})).active`
+ const original=window()
+ assert.throws(()=>as(customer,change(original,'null')),/access required/)
+ assert.throws(()=>as(admin,change(original,`'${original}'::jsonb || jsonb_build_object('end_date',current_date)`)),/valid maintenance/)
+ fixture(`update pending_bookings set expires_at=now()+interval '20 minutes' where id='${pending}'`)
+ assert.throws(()=>as(admin,change(original,`'${original}'::jsonb || jsonb_build_object('start_date',current_date+5,'end_date',current_date+6)`)),/unavailable/)
+ fixture(`update pending_bookings set expires_at=now()-interval '1 minute' where id='${pending}'`)
+ assert.equal(as(admin,change(original,`'${original}'::jsonb || jsonb_build_object('start_date',current_date+14,'end_date',current_date+15)`)),'t')
+ assert.throws(()=>as(admin,change(original,'null')),/hold changed/)
+ assert.equal(as(admin,change(window(),'null')),'f')
+ assert.throws(()=>as(admin,change(window(),'null')),/hold changed/)
+ fixture(`update vehicle_availability_blocks set active=true,block_type='admin_hold' where id='${block}'`)
+ assert.throws(()=>as(admin,change(window(),'null')),/hold changed/)
+ assert.equal(as(admin,restore),'reversed')
+ assert.equal(sql(`select assigned_until=(rentmect_rental_timestamp(r.return_date,r.return_time) at time zone 'America/New_York')
+   from rental_vehicle_assignments a join rentals r on r.id=a.rental_id where r.id='${rental}'`),'t')
+ assert.equal(sql(`select count(*) from rental_vehicle_assignments where rental_id='${other}'`),'1')
+ assert.equal(sql(`select status from rentals where id='${rental}'`),'active')
+ assert.equal(as(admin,restore),'already_reversed')
+})
