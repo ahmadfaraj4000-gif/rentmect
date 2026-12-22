@@ -93,7 +93,7 @@ begin
     receipt:=gen_random_uuid();
     req:=jsonb_build_object('version',2,'kind','rental_payment','funding','stripe','origin','admin_checkout','collectionMode','checkout',
       'amountCents',17500,'rentalAmountCents',15000,'depositAmountCents',0,'creditAmountCents',0,
-      'expectedRentalDueCents',15000,'expectedDepositDueCents',0,'paymentMethod','card','receivedDate',current_date,
+      'expectedRentalDueCents',15000,'expectedDepositDueCents',0,'paymentMethod','card','receivedDate',(now() at time zone 'America/New_York')::date,
       'charges',(select jsonb_agg(jsonb_build_object('id',id,'amountCents',2500,'expectedRemainingCents',2500))
       from rental_charge_items where rental_id=d and name='Transportation'));
     perform service_prepare_external_payment(receipt,d,auth.uid(),req);
