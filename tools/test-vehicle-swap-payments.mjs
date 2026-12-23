@@ -101,8 +101,8 @@ test('extension checkout requires the revised signature before contacting Stripe
   for (const signed of [false, true]) {
     const calls = [];
     const request = {id:'extension',rental_id:'rental',user_id:'customer',status:'approved_pending_payment',payment_status:'pending',
-      extension_total_amount:513.67,rentals:{agreement_signed:signed,vehicles:{name:'Audi'}}};
-    const query = {select(){return this;},eq(){return this;},single:async()=>({data:request}),update(){calls.push('saved');return this;}};
+      extension_total_amount:513.67,rentals:{id:'rental',user_id:'customer',status:'active',agreement_signed:signed,vehicles:{name:'Audi'}}};
+    const query = {select(){return this;},eq(){return this;},single:async()=>({data:request}),maybeSingle:async()=>({data:request}),update(){calls.push('saved');return this;}};
     const context = vm.createContext({assertPaymentCreationEnabled(){},adminClient:{from:()=>query,rpc:async()=>({data:true})},
       requireMatchingStoredIdentity:async()=>{calls.push('identity');},reusableCheckout:async()=>({idempotencyKey:'extension'}),
       cents:(v)=>Math.round(v*100),checkoutUrls:()=>({successUrl:'https://example.test/success',cancelUrl:'https://example.test/cancel'}),
@@ -140,4 +140,38 @@ test('extension revision expires old collection links before saving, while retri
   assert.ok(f.calls.findIndex(c => c.expire === 'cs_open') < f.calls.indexOf(commit));
   const retry = fixture({ revision: true, duplicate: true }); await retry.run();
   assert.equal(retry.calls.some(c => c.write || c.expire), false);
+});
+
+test('approved extension uses the same hosted Stripe session for staff and owner and rejects stale sessions',async()=>{
+  const handler=stripTypeScriptTypes(source.slice(source.indexOf('async function createExtensionCheckout('),source.indexOf('async function recordAdminSavedCardCharge(')));
+  const request={id:'ext',rental_id:'r',user_id:'owner',status:'approved_pending_payment',payment_status:'pending',
+    extension_total_amount:37.09,rentals:{id:'r',user_id:'owner',status:'active',agreement_signed:true}};
+  let session, created=0;
+  const query={select(){return this;},eq(){return this;},single:async()=>({data:request}),
+    update(data){Object.assign(request,data);return this;},maybeSingle:async()=>({data:request})};
+  const ctx=vm.createContext({assertPaymentCreationEnabled(){},adminClient:{from:()=>query,rpc:async()=>({data:true})},
+    requireAdmin:async(_,permission)=>assert.equal(permission,'payment.collect'),requireMatchingStoredIdentity:async()=>{},
+    cents:v=>Math.round(v*100),checkoutUrls:()=>({successUrl:'https://example.test',cancelUrl:'https://example.test'}),
+    stripe:{checkout:{sessions:{create:async params=>{
+      created++;
+      return session={id:'cs_test_ext',url:'https://checkout.stripe.com/c/pay/cs_test_ext',client_reference_id:params.client_reference_id,
+        metadata:params.metadata,status:'open',payment_status:'unpaid',currency:'usd',amount_total:params.line_items[0].price_data.unit_amount};
+    },retrieve:async id=>{assert.equal(id,session.id);return session;}}}}});
+  vm.runInContext(handler,ctx);
+  const staff=()=>ctx.createAdminExtensionCheckout({},{extensionRequestId:'ext'});
+  const customer=()=>ctx.createExtensionCheckout({},{extensionRequestId:'ext',presentation:'inline'},'owner');
+  const first=await staff();
+  assert.equal(session.amount_total,3709);
+  assert.equal((await customer()).hostedCheckout,true);
+  assert.equal((await customer()).url,first.url);
+  assert.equal((await staff()).sessionId,first.sessionId);
+  session.url='https://example.test/portal';
+  await assert.rejects(staff(),/Invalid Stripe/);
+  session.status='complete';
+  await assert.rejects(customer(),/processing/);
+  session.status='open';session.metadata.rental_id='other';
+  await assert.rejects(staff(),/changed/);
+  request.rentals.status='cancelled';
+  await assert.rejects(customer(),/no longer available/);
+  assert.equal(created,1);
 });

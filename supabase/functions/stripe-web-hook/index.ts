@@ -2630,7 +2630,7 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
 
   const { data: request, error } = await adminClient
     .from("rental_extension_requests")
-    .select("id, rental_id, user_id, request_kind, status, payment_status, payment_due_at, extension_total_amount, existing_deposit_held, replacement_deposit_required, deposit_carried_amount, deposit_increase_amount, deposit_decrease_amount, requested_return_date, requested_return_time, stripe_checkout_session_id, created_at, rentals!rental_extension_requests_rental_id_fkey(id, user_id, booking_source, merchant_id, agreement_signed, vehicles(name))")
+    .select("id, rental_id, user_id, request_kind, status, payment_status, payment_due_at, extension_total_amount, existing_deposit_held, replacement_deposit_required, deposit_carried_amount, deposit_increase_amount, deposit_decrease_amount, requested_return_date, requested_return_time, stripe_checkout_session_id, created_at, rentals!rental_extension_requests_rental_id_fkey(id, user_id, booking_source, merchant_id, status, agreement_signed, vehicles(name))")
     .eq("id", payload.extensionRequestId)
     .single();
 
@@ -2643,7 +2643,11 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
     throw new Error("This extension payment window expired. Submit a new request.");
   }
   const agreementRental = Array.isArray(request.rentals) ? request.rentals[0] : request.rentals;
-  if (!agreementRental?.agreement_signed) {
+  if (agreementRental?.user_id !== userId || agreementRental.id !== request.rental_id ||
+      !["active","rented","overdue"].includes(agreementRental.status)) {
+    throw new Error("This rental is no longer available for extension.");
+  }
+  if (!agreementRental.agreement_signed) {
     throw new Error("Sign the updated rental agreement before paying this extension.");
   }
   await requireMatchingStoredIdentity(userId, agreementRental.id === request.rental_id ? agreementRental : null);
@@ -2661,10 +2665,25 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
     throw new Error("The new proof of insurance for this extension must be approved before payment.");
   }
   const amountCents = cents(Number(request.extension_total_amount || 0));
-  const priorExtensionCheckout = await reusableCheckout(request.stripe_checkout_session_id, "extension", request.id, amountCents);
-  if (priorExtensionCheckout.url) return { url: priorExtensionCheckout.url, sessionId: priorExtensionCheckout.sessionId };
-
-  if (amountCents < 50) throw new Error("Payment amount is too small for Stripe Checkout.");
+  if (!Number.isSafeInteger(amountCents) || amountCents < 50) throw new Error("Invalid extension total.");
+  const stored = request.stripe_checkout_session_id;
+  if (stored) {
+    const prior = await stripe!.checkout.sessions.retrieve(stored);
+    if (prior.client_reference_id !== request.id || prior.metadata?.target_type !== "extension" ||
+        prior.metadata.extension_request_id !== request.id || prior.metadata.rental_id !== request.rental_id ||
+        prior.metadata.user_id !== userId || prior.currency !== "usd" || prior.amount_total !== amountCents ||
+        prior.payment_status !== "unpaid" || prior.status === "complete") {
+      throw new Error("Extension payment changed or is processing. Refresh before continuing.");
+    }
+    if (prior.status === "open" && prior.ui_mode !== "custom") {
+      if (!prior.url || !/^https:\/\/checkout\.stripe\.com\/[^\s]+$/i.test(prior.url)) throw new Error("Invalid Stripe checkout link.");
+      return { hostedCheckout: true, url: prior.url, sessionId: prior.id };
+    }
+    if (prior.status === "open" && inline) return inlineAccountSession(prior);
+    // A custom session cannot supply a hosted link. Close it and check its
+    // payment intent before staff can create a replacement hosted session.
+    await closeTollCollectionPaths(stripe, [{stripe_checkout_session_id: stored}]);
+  }
 
   const rental = Array.isArray(request.rentals) ? request.rentals[0] : request.rentals;
   const vehicle = Array.isArray(rental?.vehicles) ? rental.vehicles[0] : rental?.vehicles;
@@ -2700,9 +2719,9 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
         },
       },
     }],
-  }, { idempotencyKey: priorExtensionCheckout.idempotencyKey });
+  }, { idempotencyKey: stored ? `extension-${request.id}-after-${stored}` : `extension-${request.id}-initial` });
 
-  const { error: attachError } = await adminClient
+  const { data: attached, error: attachError } = await adminClient
     .from("rental_extension_requests")
     .update({
       payment_provider: "stripe",
@@ -2710,8 +2729,13 @@ async function createExtensionCheckout(req: Request, payload: CheckoutPayload, u
       payment_amount_cents: amountCents,
       payment_currency: "usd",
     })
-    .eq("id", request.id);
-  if (attachError) throw new Error(attachError.message);
+    .eq("id", request.id).eq("rental_id", request.rental_id).eq("user_id", userId)
+    .eq("status", "approved_pending_payment").eq("payment_status", "pending")
+    .eq("extension_total_amount", request.extension_total_amount).select("id").maybeSingle();
+  if (attachError || !attached) {
+    await closeTollCollectionPaths(stripe, [{stripe_checkout_session_id: session.id}]);
+    throw new Error(attachError?.message || "Extension changed. Refresh the rental.");
+  }
   if (inline) return inlineAccountSession(session);
 
   return { url: session.url, sessionId: session.id };
@@ -2835,7 +2859,6 @@ async function createCustomerBalance(req:Request,payload:CheckoutPayload,user:{i
       .eq("id",extension.id).eq("rental_id",rid).eq("user_id",user.id).single();
     if(!x || cents(Number(x.extension_total_amount))!==expected)throw new HttpError("Extension changed. Refresh your balance.",409);
     const result=await createExtensionCheckout(req,{...payload,extensionRequestId:extension.id,presentation:"inline"},user.id,user.email);
-    if("url" in result && result.sessionId)return inlineOwnedCollection(result.sessionId,user,checkoutUrls(req,payload).successUrl);
     return result;
   }
   const {data:reserved,error:reserveError}=await adminClient!.rpc("service_prepare_customer_balance",{
