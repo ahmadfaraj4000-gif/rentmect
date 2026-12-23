@@ -97,6 +97,8 @@ with tempfile.TemporaryDirectory(prefix='rentme-discount-schema-') as temp:
             'supabase/tests/customer_balance.sql',
             'supabase/migrations/20261223020000_extension_on_approval.sql',
             'supabase/tests/extension_on_approval.sql',
+            'supabase/migrations/20261223030000_preserve_extension_signatures.sql',
+            'supabase/tests/preserve_extension_signatures.sql',
             'supabase/migrations/20261221051000_rental_fund_transfers.sql',
             'supabase/tests/production_transfers.sql',
             'supabase/tests/independent_checkout.sql',
