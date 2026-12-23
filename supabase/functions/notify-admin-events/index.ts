@@ -313,8 +313,8 @@ async function deliver(event: NotificationEvent) {
       : "";
 
     return await sendPushover(
-      "LATE RETURN — VEHICLE HARD-LOCKED",
-      `${customer}'s ${vehicle} rental is past its scheduled return (${readableDate(rental.return_date, rental.return_time)}). The vehicle cannot be booked until physical return and admin inspection. No automatic late charge has been created.${nextBookingWarning}`,
+      "Late return — follow up",
+      `${customer}'s ${vehicle} rental is past its scheduled return (${readableDate(rental.return_date, rental.return_time)}). The booking grace period ends two hours after the scheduled return. Confirm return before another pickup. No automatic late charge has been created.${nextBookingWarning}`,
       "1",
       { tab: "rentals", rental: rental.id },
     );
@@ -507,10 +507,10 @@ async function deliver(event: NotificationEvent) {
     const service = schedule?.label || "Required maintenance";
     const dueTarget = [dueMileage ? `${dueMileage} miles` : "", dueDate].filter(Boolean).join(" / ");
     return await sendPushover(
-      event.event_type === "maintenance_due" ? "VEHICLE AUTO-LOCKED FOR MAINTENANCE" : "Vehicle maintenance due soon",
+      event.event_type === "maintenance_due" ? "Vehicle maintenance due" : "Vehicle maintenance due soon",
       event.event_type === "maintenance_due"
-        ? `${vehicle.name || "A fleet vehicle"} was automatically marked Maintenance. ${service} is due${dueTarget ? ` at ${dueTarget}` : ""}; current mileage ${currentMileage}. Complete service or create an audited override.`
-        : `${vehicle.name || "A fleet vehicle"} needs ${service} soon${dueTarget ? ` at ${dueTarget}` : ""}; current mileage ${currentMileage}.`,
+        ? `${vehicle.name || "A fleet vehicle"} — ${service} is due${dueTarget ? ` at ${dueTarget}` : ""}. Current mileage ${currentMileage}. Schedule service. This reminder does not block bookings.`
+        : `${vehicle.name || "A fleet vehicle"} needs ${service} soon${dueTarget ? ` at ${dueTarget}` : ""}. Current mileage ${currentMileage}.`,
       event.event_type === "maintenance_due" ? "1" : "0",
     );
   }
