@@ -92,7 +92,10 @@ with tempfile.TemporaryDirectory(prefix='rentme-discount-schema-') as temp:
             'supabase/migrations/20261213220000_admin_checkout_countdown.sql',
             'supabase/tests/admin_checkout_countdown.sql',
             'supabase/migrations/20261223010000_timed_vehicle_availability.sql',
-            'supabase/tests/timed_vehicle_availability.sql']:
+            'supabase/tests/timed_vehicle_availability.sql',
+            'supabase/migrations/20261124002000_rental_return_grace.sql',
+            'supabase/migrations/20261223040000_admin_grace_return.sql',
+            'supabase/tests/admin_grace_return.sql']:
             if file.endswith('20261114030000_admin_return_availability.sql') and os.environ.get('RENTMECT_LIVE_FUNCTION_CSV'):
                 import csv
                 csv.field_size_limit(10000000)
