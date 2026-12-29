@@ -35,8 +35,8 @@ export function sign(card: Card, token: string) {
       authenticationToken: token,
       webServiceURL: url,
       backgroundColor: "rgb(255,255,255)",
-      foregroundColor: "rgb(20,49,38)",
-      labelColor: "rgb(20,103,67)",
+      foregroundColor: "rgb(31,35,31)",
+      labelColor: "rgb(32,115,33)",
       logoText: "Rewards",
     },
   );

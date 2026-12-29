@@ -8,11 +8,11 @@ body {
     sans-serif;
   margin: 0;
   background: #f2f2f5;
-  color: #123d2a;
+  color: #205421;
 }
 .pass {
   background: white;
-  color: #143126;
+  color: #1f231f;
   border-radius: 18px;
   overflow: hidden;
   box-shadow: 0 13px 28px #1027192b;
@@ -44,7 +44,7 @@ body {
   display: block;
   letter-spacing: 1.2px;
   font-weight: 650;
-  color: #146743;
+  color: #207321;
   font-size: 11px;
   margin-bottom: 3px;
 }
@@ -74,7 +74,7 @@ body {
   height: auto;
 }
 body {
-  color: #143126;
+  color: #1f231f;
   background: #f7f8f8;
   line-height: 1.4;
 }
@@ -144,7 +144,7 @@ button {
   cursor: pointer;
   min-height: 46px;
   border: none;
-  background: #123d2a;
+  background: #205421;
   color: white;
   font-weight: 600;
 }
@@ -153,7 +153,7 @@ button:disabled {
 }
 .link,
 a {
-  color: #165636;
+  color: #207321;
 }
 .link,
 #wallet button {
