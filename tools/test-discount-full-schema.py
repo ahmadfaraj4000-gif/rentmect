@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory(prefix='rentme-discount-schema-') as temp:
           'deposit_rental_balance_closeout','linked_continuation_accounting','vehicle_conflict_checks',
           'thirty_day_deposit_return','vehicle_deposit_source_of_truth','customer_identity_blocks',
           'ticket_resolution','ticket_quick_lookup_flags','vehicle_mileage_returns','calendar_swap_proration','atomic_return_followup','completed_rental_amendment_conflicts','rental_availability_stale_history','closed_rental_extension_cleanup']
-        for migration in ['20261209031000_early_coupon_quotes','20261229140000_rentme_rewards','20261229153000_rewards_directory']:
+        for migration in ['20261209031000_early_coupon_quotes','20261229140000_rentme_rewards','20261229153000_rewards_directory','20261229163000_rewards_confirmation']:
             run('psql', *args, '-f', ROOT / ('supabase/migrations/'+migration+'.sql'), stdout=subprocess.DEVNULL)
         tests.insert(0, 'rewards')
         for file in ['supabase/tests/'+name+'.sql' for name in tests]:
