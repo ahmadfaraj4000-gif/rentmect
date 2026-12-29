@@ -1,0 +1,217 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  font:
+    16px -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  margin: 0;
+  background: #f2f2f5;
+  color: #123d2a;
+}
+.pass {
+  background: white;
+  color: #191c1b;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 13px 28px #1027192b;
+  margin: 26px auto;
+  width: min(375px, 96%);
+}
+.pass header,
+.info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 18px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+  font-weight: 650;
+}
+.logo {
+  display: block;
+  width: 104px;
+  height: 44px;
+  background: white url(../assets/logo-mobile.png) center/172px auto no-repeat;
+  border-radius: 9px;
+}
+.pass small {
+  display: block;
+  letter-spacing: 1.2px;
+  font-weight: 650;
+  color: #656b68;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+.pass .right {
+  text-align: right;
+}
+.strip {
+  width: 100%;
+  display: block;
+}
+.info {
+  font-size: 17px;
+  gap: 10px;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.barcode {
+  display: block;
+  margin: 60px auto 25px;
+  width: 172px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.barcode svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+body {
+  color: #191c1b;
+  background: #f7f8f8;
+  line-height: 1.4;
+}
+main {
+  max-width: 425px;
+  margin: auto;
+  text-align: center;
+  padding: 0 10px 30px;
+}
+.pass {
+  text-align: left;
+  line-height: 1.25;
+  margin: 16px auto 24px;
+}
+.pass .info > div:first-child {
+  flex-shrink: 0;
+}
+.info .right {
+  min-width: 0;
+}
+.barcode {
+  margin: 46px auto 20px;
+}
+.pass .barcode svg {
+  width: 100%;
+  height: 100%;
+}
+p {
+  color: #575d5a;
+  font-size: 15px;
+}
+#join {
+  padding: 28px 22px 16px;
+  background: white;
+  border-radius: 22px;
+  box-shadow: 0 9px 36px #1019150a;
+  margin: 6vh auto;
+  text-align: left;
+}
+#join .logo {
+  margin-left: -6px;
+}
+h1 {
+  letter-spacing: -1px;
+  font-size: 28px;
+  margin: 18px 0 6px;
+}
+label {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+  margin: 20px 0;
+}
+input,
+button {
+  font: inherit;
+  font-size: 16px;
+  border: 1px solid #d3dad6;
+  border-radius: 12px;
+  width: 100%;
+  padding: 14px;
+  margin-top: 6px;
+  color: inherit;
+  background: white;
+}
+button {
+  cursor: pointer;
+  min-height: 46px;
+  border: none;
+  background: #123d2a;
+  color: white;
+  font-weight: 600;
+}
+button:disabled {
+  opacity: 0.55;
+}
+.link,
+a {
+  color: #165636;
+}
+.link,
+#wallet button {
+  background: none;
+  width: auto;
+  margin: 0;
+}
+.note {
+  font-size: 13px;
+}
+.link {
+  font-size: 15px;
+}
+#wallet button {
+  padding: 0;
+}
+#wallet img {
+  width: 166px;
+  display: block;
+}
+#coupons section {
+  background: white;
+  border: 1px solid #cbded1;
+  border-radius: 16px;
+  padding: 14px;
+  margin: 14px auto;
+}
+#coupons code {
+  font-size: 16px;
+  display: block;
+  margin: 10px 0;
+}
+#coupons p {
+  margin: 6px auto;
+}
+#status {
+  color: #8a2828;
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 370px) {
+  .pass header,
+  .info {
+    padding: 14px 10px;
+  }
+  .brand {
+    font-size: 16px;
+    gap: 4px;
+  }
+  .info {
+    font-size: 15px;
+  }
+  .barcode {
+    margin-top: 22px;
+  }
+  #join {
+    margin-top: 12px;
+    padding: 18px;
+  }
+}
