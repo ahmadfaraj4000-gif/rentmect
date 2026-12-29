@@ -22,6 +22,21 @@ function forget() {
   localStorage.removeItem(storage);
   location.reload();
 }
+const test = new URLSearchParams(location.search).get("walletTest") === "1";
+$("google").onclick = async () => {
+  $("google").disabled = true;
+  try {
+    const result = await api("google", { key, test });
+    if (!result.link?.startsWith("https://pay.google.com/gp/v/save/"))
+      throw Error();
+    location.assign(result.link);
+  } catch {
+    $("status").textContent =
+      "Could not open Google Wallet. Your browser card still works.";
+  } finally {
+    $("google").disabled = false;
+  }
+};
 function render(m) {
   const step = m.points % 4 || (m.coupons.length ? 4 : 0);
   $("strip").src = "step" + step + ".png";
@@ -57,6 +72,9 @@ function render(m) {
   $("key").value = key;
   $("wallet").action = base + "pass";
   $("wallet").hidden = !/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+  $("google").hidden =
+    !test && (!m.google || /iPhone|iPad|iPod/.test(navigator.userAgent));
+  $("demo").hidden = !test || m.google;
   $("member").hidden = false;
   $("join").hidden = true;
 }

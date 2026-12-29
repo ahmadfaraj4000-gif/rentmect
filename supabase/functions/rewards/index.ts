@@ -5,6 +5,7 @@ import {
   corsHeaders,
 } from "../_shared/phone-verification.ts";
 import { type, sign, push } from "./pass.ts";
+import { googleCard, googleEnabled } from "./google.ts";
 const db = adminClient!;
 const headers = { ...corsHeaders, "Cache-Control": "no-store" };
 const send = (body: unknown, status = 200) =>
@@ -111,12 +112,15 @@ async function handler(req: Request) {
       .from("reward_devices")
       .select("token")
       .eq("member", n.member);
-    await Promise.all(
-      (devices || []).map(async (d) => {
+    const results = await Promise.allSettled([
+      card(n.member).then((m) => googleCard(m)),
+      ...(devices || []).map(async (d) => {
         if ((await push(d.token)) === 410)
           await db.from("reward_devices").delete().eq("token", d.token);
       }),
-    );
+    ]);
+    if (results.some((r) => r.status === "rejected"))
+      console.error("Wallet sync failed");
     return empty();
   }
   if (path === "send" || path === "verify") {
@@ -176,7 +180,16 @@ async function handler(req: Request) {
   if (error) throw error;
   if (!m) return empty(401);
   if (path === "pass") return wallet(m);
-  return send(await card(m.id));
+  const member = await card(m.id);
+  if (path === "google") {
+    if (!googleEnabled && b.test !== true)
+      return send(
+        { error: "Google Wallet is awaiting publishing access." },
+        403,
+      );
+    return send({ link: await googleCard(member, true) });
+  }
+  return send({ ...member, google: googleEnabled });
 }
 Deno.serve(async (req) => {
   try {

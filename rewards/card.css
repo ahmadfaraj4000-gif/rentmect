@@ -215,3 +215,13 @@ a {
     padding: 18px;
   }
 }
+#google {
+  background: none;
+  padding: 0;
+  width: min(100%, 255px);
+  margin: 10px auto;
+}
+#google img {
+  width: 100%;
+  display: block;
+}
