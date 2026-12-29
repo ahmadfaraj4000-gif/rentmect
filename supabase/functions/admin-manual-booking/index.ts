@@ -9,6 +9,7 @@ const corsHeaders = {
 };
 
 type ManualBookingPayload = {
+  rewardCode?: string;
   action?: "create_booking" | "create_onboarding_link" | "sms_delivery_status";
   rentalId?: string;
   phone?: string;
@@ -482,7 +483,8 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: `Bearer ${jwt}` } },
       auth: { autoRefreshToken: false, persistSession: false },
     });
-    const { data: rental, error: rentalError } = await callerClient.rpc("admin_book_with_contact", {
+    const { data: rental, error: rentalError } = await callerClient.rpc(payload.rewardCode ? "admin_book_with_reward" : "admin_book_with_contact", {
+      ...(payload.rewardCode ? {p_code:payload.rewardCode.trim().toUpperCase()} : {}),
       p_phone: payload.customerMode === "new" ? normalizeUSPhone(payload.customer?.phone) : normalizeUSPhone(payload.customerPhone),
       p_opt_in: payload.smsConsent === true,
       p_customer_id: customerId,

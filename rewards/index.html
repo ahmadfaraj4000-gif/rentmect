@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>RentMe CT Rewards</title>
+    <link rel="stylesheet" href="card.css" />
+    <script defer src="qrcode.js"></script>
+    <script defer src="card.js"></script>
+  </head>
+  <body>
+    <main>
+      <form id="join" hidden>
+        <span class="logo" role="img" aria-label="RentMe CT"></span>
+        <h1>RentMe CT Rewards</h1>
+        <p>
+          Show your card at pickup. Earn one point per rental and get
+          <strong>25% off</strong> a future base rate after four rentals.
+        </p>
+        <label
+          >Full name<input
+            required
+            maxlength="80"
+            autocomplete="name"
+            id="fullname"
+            placeholder="First and last name"
+            pattern=".*\S\s+\S.*"
+        /></label>
+        <label
+          >Mobile number<input
+            required
+            type="tel"
+            autocomplete="tel"
+            id="phone"
+            placeholder="(860) 555-0123"
+        /></label>
+        <label id="otp" hidden
+          >Text verification code<input
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            id="code"
+            maxlength="10"
+        /></label>
+        <button id="submit">Text me a code</button>
+        <button type="button" class="link" hidden id="restart">
+          Change number or resend
+        </button>
+        <p class="note">
+          Use the phone number on your rental to join or reopen your card.
+          Message and data rates may apply.
+          <a href="/privacy-policy.html">Privacy</a>
+        </p>
+      </form>
+      <section id="member" hidden>
+        <div class="pass">
+          <header>
+            <div class="brand">
+              <span class="logo" role="img" aria-label="RentMe CT"></span
+              >Rewards
+            </div>
+            <div class="right">
+              <small>RENTALS</small><span id="count"></span>
+            </div>
+          </header>
+          <img class="strip" id="strip" alt="" />
+          <div class="info">
+            <div><small>YOUR REWARD</small>25% off base rate</div>
+            <div class="right">
+              <small>MEMBER</small><span id="name"></span>
+            </div>
+          </div>
+          <div
+            id="qr"
+            class="barcode"
+            aria-label="Show this QR to staff at pickup"
+          ></div>
+        </div>
+        <div id="coupons"></div>
+        <form id="wallet" method="post" hidden>
+          <input type="hidden" name="key" id="key" /><button
+            aria-label="Add to Apple Wallet"
+          >
+            <img src="add-to-apple-wallet.svg" alt="Add to Apple Wallet" />
+          </button>
+        </form>
+        <p>Show your QR at pickup for one point per rental.</p>
+        <button class="link" id="refresh">Refresh card</button
+        ><button class="link" id="forget">Sign out</button>
+      </section>
+      <p id="status" role="status">Opening rewards…</p>
+    </main>
+  </body>
+</html>

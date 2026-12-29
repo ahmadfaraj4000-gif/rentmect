@@ -47,3 +47,7 @@ verify_jwt = false
 [functions.transfer-rental-funds]
 # User JWT verified with auth.getUser; staff privileges rechecked under database locks.
 verify_jwt = false
+
+[functions.rewards]
+# Browser sessions use random card keys. PassKit uses ApplePass authorization.
+verify_jwt = false
