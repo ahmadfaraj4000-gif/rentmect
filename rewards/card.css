@@ -12,7 +12,7 @@ body {
 }
 .pass {
   background: white;
-  color: #191c1b;
+  color: #143126;
   border-radius: 18px;
   overflow: hidden;
   box-shadow: 0 13px 28px #1027192b;
@@ -37,14 +37,14 @@ body {
   display: block;
   width: 104px;
   height: 44px;
-  background: white url(../assets/logo-mobile.png) center/172px auto no-repeat;
+  background: transparent url(../assets/logo.png) center/128px auto no-repeat;
   border-radius: 9px;
 }
 .pass small {
   display: block;
   letter-spacing: 1.2px;
   font-weight: 650;
-  color: #656b68;
+  color: #146743;
   font-size: 11px;
   margin-bottom: 3px;
 }
@@ -74,7 +74,7 @@ body {
   height: auto;
 }
 body {
-  color: #191c1b;
+  color: #143126;
   background: #f7f8f8;
   line-height: 1.4;
 }

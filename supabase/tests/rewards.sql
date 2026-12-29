@@ -4,6 +4,11 @@ select set_config('request.jwt.claim.role','authenticated',true);
 \ir fixtures/account_fixture.sql
 do $$ declare rid uuid; mid uuid; card jsonb; code text; customer uuid; new_rental rentals; begin
  insert into reward_members(phone,full_name) values('+12025550123','Synthetic Renter') returning id into mid;
+ assert exists(select from rewards_directory() where id=mid and points=0 and not apple_wallet);
+ insert into reward_devices(device,member,token) values('test-device',mid,'test-token');
+ assert exists(select from rewards_directory('synthetic') where id=mid and apple_wallet);
+ assert exists(select from rewards_directory('(202) 555-0123') where id=mid);
+ assert not exists(select from rewards_directory('',20));
  for i in 1..4 loop
  rid:=pg_temp.account_fixture();
  if i=1 then select user_id into customer from rentals where id=rid;end if;
@@ -15,6 +20,7 @@ do $$ declare rid uuid; mid uuid; card jsonb; code text; customer uuid; new_rent
  begin perform manage_rewards('',mid,rid);raise exception 'duplicate accepted';exception when others then assert sqlerrm like '%already earned%';end;
  end loop;
  assert jsonb_array_length(card->'coupons')=1;
+ assert exists(select from rewards_directory() where id=mid and points=4 and available=1);
  card:=manage_rewards('',mid,null,(card->'history'->0->>'id')::uuid);
  assert jsonb_array_length(card->'coupons')=0;
  card:=manage_rewards('',mid,(card->'history'->0->>'rental')::uuid);
@@ -30,6 +36,7 @@ do $$ declare rid uuid; mid uuid; card jsonb; code text; customer uuid; new_rent
  update rentals set status='cancelled' where id=rid;
  assert jsonb_array_length(reward_card(mid)->'coupons')=1;
  perform set_config('request.jwt.claim.sub',customer::text,true);
+ begin perform rewards_directory();raise exception 'unauthorized';exception when insufficient_privilege then null;end;
  begin perform manage_rewards('',mid);raise exception 'unauthorized';exception when others then assert sqlerrm like 'Rewards permission%';end;
 end $$;
 rollback;

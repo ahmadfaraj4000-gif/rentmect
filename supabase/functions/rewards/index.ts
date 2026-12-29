@@ -115,13 +115,22 @@ async function handler(req: Request) {
     const results = await Promise.allSettled([
       card(n.member).then((m) => googleCard(m)),
       ...(devices || []).map(async (d) => {
-        if ((await push(d.token)) === 410)
+        const status = await push(d.token);
+        if (status !== 200 && status !== 410)
+          throw Error("Apple rejected update");
+        if (status === 410)
           await db.from("reward_devices").delete().eq("token", d.token);
       }),
     ]);
-    if (results.some((r) => r.status === "rejected"))
-      console.error("Wallet sync failed");
-    return empty();
+    const failed = results.some((r) => r.status === "rejected");
+    if (failed) console.error("Wallet sync failed");
+    return send(
+      {
+        apple: results.slice(1).map((r) => r.status),
+        google: results[0].status,
+      },
+      failed ? 502 : 200,
+    );
   }
   if (path === "send" || path === "verify") {
     const phone = normalizeUSPhone(b.phone),

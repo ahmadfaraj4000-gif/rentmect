@@ -14,13 +14,14 @@ export type Card = {
 export function sign(card: Card, token: string) {
   const step = card.points % 4 || (card.coupons.length ? 4 : 0);
   const files: Record<string, Buffer> = {};
-  for (const [key, image] of Object.entries({
-    logo: images.logo,
-    icon: images.icon,
-    strip: images[String(step) as keyof typeof images],
-  })) {
-    for (const suffix of ["", "@2x"])
-      files[key + suffix + ".png"] = Buffer.from(image, "base64");
+  for (const suffix of ["", "@2x", "@3x"]) {
+    for (const asset of ["logo", "icon", "strip"]) {
+      const name = (asset === "strip" ? "step" + step : asset) + suffix;
+      files[asset + suffix + ".png"] = Buffer.from(
+        images[name as keyof typeof images],
+        "base64",
+      );
+    }
   }
   const pass = new PKPass(
     files,
@@ -34,8 +35,8 @@ export function sign(card: Card, token: string) {
       authenticationToken: token,
       webServiceURL: url,
       backgroundColor: "rgb(255,255,255)",
-      foregroundColor: "rgb(25,28,27)",
-      labelColor: "rgb(91,98,95)",
+      foregroundColor: "rgb(20,49,38)",
+      labelColor: "rgb(20,103,67)",
       logoText: "Rewards",
     },
   );
